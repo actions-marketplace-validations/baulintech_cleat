@@ -25,6 +25,12 @@ Options:
   --check-owners     Also check that each GitHub user or organisation the skill
                      links to still exists. A missing one may be claimable by
                      anyone. Needs the network, so not with --offline
+  --no-registry      Do not look up npm or PyPI package names on the public
+                     registries. Without it, each package name the skill installs
+                     is sent to registry.npmjs.org or pypi.org
+  --strict           verify only: exit 1 if any locked link the agent acts on, or
+                     any locked package, could not be compared this time (fetch
+                     failed to run, over a limit, or registry lookup failed)
   --state-dir DIR    Where lockfiles and snapshots live (default: the nearest
                      .cleat folder above the skill, otherwise ./.cleat)
   --no-snapshots     Lock without saving copies of remote text (no line-level diff later)
@@ -43,13 +49,16 @@ The banner appears only in an interactive terminal. Set CLEAT_NO_BANNER=1 to hid
 Exit codes: 0 nothing at or above the threshold, 1 something was, 2 the command could not run.
 
 Cleat only reads. It never runs the skill it is checking and never executes
-anything it downloads.
+anything it downloads. What leaves your machine: requests to the links the
+skill contains, a registry lookup for each npm or PyPI package name (unless
+--no-registry), MCP tool-list requests with --mcp, and one github.com request
+per linked owner with --check-owners. --offline sends nothing.
 `;
 
 function parseArgs(argv) {
   const args = { _: [] };
   const takesValue = new Set(['--state-dir', '--max-fetch', '--max-mentions', '--timeout', '--fail-on']);
-  const flags = new Set(['--json', '--offline', '--mcp', '--check-owners', '--no-snapshots', '--allow-partial', '--help', '--version']);
+  const flags = new Set(['--json', '--offline', '--mcp', '--check-owners', '--no-snapshots', '--no-registry', '--strict', '--allow-partial', '--help', '--version']);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (takesValue.has(a)) {
@@ -147,12 +156,15 @@ async function main() {
   }
 
   if (args['check-owners'] && args.offline) throw new Error('--check-owners needs the network, so it cannot be used with --offline.');
+  if (args.strict && command !== 'verify') throw new Error('--strict only applies to verify.');
+  if (args.strict && args.offline) throw new Error('--strict checks that remote content was compared, so it cannot be used with --offline.');
 
   const stateDir = args['state-dir'] ? await canonical(args['state-dir']) : await findStateDir(dir);
   const { report, snapshots } = await scanSkill(dir, {
     offline: Boolean(args.offline),
     mcp: Boolean(args.mcp),
     checkOwners: Boolean(args['check-owners']),
+    registry: !args['no-registry'],
     maxFetch: positiveInt(args['max-fetch'], 'max-fetch', 500),
     maxMentions: positiveInt(args['max-mentions'], 'max-mentions', 40),
     timeoutMs: positiveInt(args.timeout, 'timeout', 15000),
@@ -169,9 +181,11 @@ async function main() {
     if (partial && !args['allow-partial']) {
       throw new Error(`Not locked: ${partial} link(s) the agent acts on were not fetched because this skill is over the ${positiveInt(args['max-fetch'], 'max-fetch', 500)}-fetch safety limit, so the baseline would be incomplete. Raise the limit with --max-fetch, or pass --allow-partial to lock anyway (those links will not be checked by verify).`);
     }
+    const cov = report.summary.coverage;
+    const unlooked = cov.packagesNotLookedUp + cov.packagesLookupFailed;
     const written = await writeLock(stateDir, report, snapshots, { saveSnapshots: !args['no-snapshots'] });
     if (args.json) {
-      process.stdout.write(JSON.stringify({ lockfile: written.file, snapshots: written.snapshots, sameNameElsewhere: written.sameNameElsewhere, partial, report }, null, 2) + '\n');
+      process.stdout.write(JSON.stringify({ lockfile: written.file, snapshots: written.snapshots, sameNameElsewhere: written.sameNameElsewhere, partial, packagesNotLookedUp: unlooked, report }, null, 2) + '\n');
     } else {
       process.stdout.write(renderScan(report, { minSeverity: 'medium' }));
       process.stdout.write(`\nLocked ${report.references.length} link(s) and ${report.packages.length} package(s) in ${written.file}\n`);
@@ -180,6 +194,9 @@ async function main() {
       }
       if (partial) {
         process.stdout.write(`Warning: partial lock. ${partial} link(s) the agent acts on were not fetched and will not be checked by verify.\n`);
+      }
+      if (unlooked) {
+        process.stdout.write(`Warning: ${unlooked} npm or PyPI package(s) were not looked up on the registry (${cov.packagesLookupFailed} failed, ${cov.packagesNotLookedUp} skipped), so verify cannot tell if they change. verify --strict will fail until they are locked with a lookup.\n`);
       }
       if (report.summary.verdict === 'high-risk') {
         process.stdout.write('Note: a lock records what was there when you looked. It does not make a risky skill safe.\n');
@@ -200,11 +217,15 @@ async function main() {
   // loads skills (see docs/load-time-checks.md); remote content is not checked.
   const result = await compare(lock, report, snapshots, stateDir);
   if (report.summary.offline) { result.offline = true; result.unchecked = 0; }
+  // --strict: incomplete coverage is a failure, not a footnote.
+  result.strict = Boolean(args.strict);
+  result.strictFailed = result.strict && result.unchecked > 0;
   if (args.json) {
     process.stdout.write(JSON.stringify({ lockedAt: lock.lockedAt, checkedAt: report.generatedAt, ...result, summary: report.summary }, null, 2) + '\n');
   } else {
     process.stdout.write(renderVerify(report, result, lock));
   }
+  if (result.strictFailed) return 1;
   return rank(result.maxSeverity) >= rank(args['fail-on'] || 'medium') && result.changes.length ? 1 : 0;
 }
 

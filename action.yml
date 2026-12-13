@@ -29,6 +29,20 @@ inputs:
     description: Do not fetch anything. Checks the skill's own files and what they reference.
     required: false
     default: 'false'
+  strict:
+    description: >
+      verify only. Fail the step when any locked link the skill acts on, or any locked
+      package, could not be compared this run (fetch failed, over a limit, or the registry
+      lookup failed). Without it, those gaps are listed in the summary but do not fail the step.
+    required: false
+    default: 'false'
+  registry:
+    description: >
+      Look up npm and PyPI packages on the public registries. This sends each package
+      name the skill installs to registry.npmjs.org or pypi.org. Set to false for
+      private package names; Cleat then cannot check that packages exist or changed.
+    required: false
+    default: 'true'
   max-fetch:
     description: Safety limit on links fetched per skill (default 500).
     required: false
@@ -74,6 +88,8 @@ runs:
         CLEAT_MAX_FETCH: ${{ inputs.max-fetch }}
         CLEAT_STATE_DIR: ${{ inputs.state-dir }}
         CLEAT_ANNOTATE: ${{ inputs.annotate }}
+        CLEAT_STRICT: ${{ inputs.strict }}
+        CLEAT_REGISTRY: ${{ inputs.registry }}
       run: |
         if ! command -v node >/dev/null 2>&1; then
           echo "::error title=Cleat::Node.js 18 or newer is needed. Add actions/setup-node before this step."

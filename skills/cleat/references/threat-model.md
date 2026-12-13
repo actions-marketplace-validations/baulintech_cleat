@@ -33,7 +33,9 @@ dependency-free implementation of that advice.
   and checked for red flags. Hosts that the fetched page links onward to are
   recorded.
 - **Package check.** npm and PyPI names are looked up on the public registry to
-  record the newest version and to catch names that do not exist.
+  record the newest version and to catch names that do not exist. This sends
+  each package name to registry.npmjs.org or pypi.org, at most 30 per skill.
+  `--no-registry` turns it off for confidential package names.
 - **Lock and verify.** The fingerprints are saved. A later run reports what
   moved, graded by how the skill uses the thing that moved.
 

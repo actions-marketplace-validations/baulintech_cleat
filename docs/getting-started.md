@@ -148,9 +148,11 @@ Cleat fetches in one run (500 by default). That's unusual. Raise the limit with
 `--max-fetch`, or use `--allow-partial` if you accept that some links won't be
 checked.
 
-**Does Cleat send my skills anywhere?** No. The only network requests are to
-the links the skill itself contains, made read-only through a fetcher that
-refuses private and local addresses.
+**Does Cleat send my skills anywhere?** It never uploads the skill's files. It
+fetches the links the skill contains, read-only, through a fetcher that
+refuses private and local addresses, and it looks up the name of each npm or
+PyPI package the skill installs on that public registry. If those names are
+private, add `--no-registry`. `--offline` sends nothing at all.
 
 **Is a clean result safe?** Not necessarily. A server can show Cleat one thing
 and your agent another, and Cleat can't see behaviour that only appears when a
