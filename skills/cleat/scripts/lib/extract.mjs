@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { join, relative, sep } from 'node:path';
 import net from 'node:net';
 import { sha256, lineIndex, logicalLine, excerpt, maxSeverity, bump, rank, CONTINUES } from './util.mjs';
+import { powershellDownloadChains } from './download-chain.mjs';
 import { scanContent, RULES, LINE_BUDGET, isExampleCommand } from './flags.mjs';
 
 const SKIP_DIRS = new Set(['.git', '.cleat']);
@@ -717,6 +718,7 @@ function extractText(raw, ctx) {
 
   const clean = text.replace(TAG_RUN, '').replace(INVISIBLE_ALL, '');
   const idx = lineIndex(clean);
+  const chains = !depth && /\.ps1$/i.test(file) ? powershellDownloadChains(clean) : null;
   const lineAt = (offset) => lineOverride ?? idx.lineOf(offset);
   const hiddenRanges = isMarkup ? commentRanges(clean) : [];
   const fencedSet = new Set();
@@ -774,7 +776,13 @@ function extractText(raw, ctx) {
     const exampleAt = (n, off) => isMarkup && !layer && isExampleCommand(idx.lineText(n), off - idx.startOf(n), { fenced: fencedSet.has(n) });
     const example = usage !== 'mention' && exampleAt(idx.lineOf(m.index), m.index);
     if (example) usage = 'mention';
+    const chain = chains?.get(line);
+    const execution = chain?.url === m[0]
+      ? { downloadLine: line, ...(chain.extractLine ? { extractLine: chain.extractLine } : {}), executeLine: chain.executeLine }
+      : null;
+    if (execution) usage = 'execute';
     out.urls.push({
+      ...(execution ? { execution } : {}),
       url: u.href, file, line, templated, schemeless: false, mcp, example,
       usage, readOnly: isReadOnlyRequest(context), upload: UPLOAD_RE.test(context), posts: POST_RE.test(context) || UPLOAD_RE.test(context), secrets: SECRET_RE.test(context), hidden: hiddenAt(m.index), excerpt: excerpt(context),
     });
@@ -989,7 +997,7 @@ export function buildInventory(files) {
         };
         urls.set(occ.url, ref);
       }
-      ref.occurrences.push({ file: occ.file, line: occ.line, usage: occ.usage, hidden: occ.hidden, excerpt: occ.excerpt, ...(occ.example ? { example: true } : {}) });
+      ref.occurrences.push({ file: occ.file, line: occ.line, usage: occ.usage, hidden: occ.hidden, excerpt: occ.excerpt, ...(occ.example ? { example: true } : {}), ...(occ.execution ? { execution: occ.execution } : {}) });
       ref.example = (ref.example ?? true) && Boolean(occ.example);
       ref.templated ||= occ.templated;
       ref.schemeless ||= occ.schemeless;
