@@ -208,6 +208,10 @@ Details are in [`threat-model.md`](skills/cleat/references/threat-model.md).
 - It does not run the skill, so run-time behaviour is out of scope.
 - A server can show a scanner one thing and an agent another. A clean result
   means nothing was found from where Cleat stood.
+- The PowerShell scan can link a download to a later launch in the same
+  script, including some ZIP extraction and executable lookup patterns.
+  This is a static inference, not proof of the file launched at runtime.
+  It does not trace arbitrary PowerShell, other languages, or cross-file calls.
 - Its red-flag rules catch well-known shapes, not every possible attack.
 - It records onward links in fetched pages but does not follow them yet.
 - Some pages change on every visit (a date, a visit counter). `verify` still
