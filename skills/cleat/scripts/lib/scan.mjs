@@ -66,7 +66,7 @@ async function fetchReference(ref, fetcher, fetchOpts) {
 
 // How much of the evidence Cleat actually read, so a reader can judge how far
 // to trust the verdict without digging through individual findings.
-function coverageOf(references, findings, files) {
+function coverageOf(references, findings, files, packages) {
   const tried = references.filter((r) => r.fetch && !r.fetch.skipped);
   const ok = tried.filter((r) => r.fetch.ok);
   const partial = ok.filter((r) => r.fetch.truncated || r.fetch.flags.some((f) => f.id === 'long-lines'));
@@ -80,6 +80,12 @@ function coverageOf(references, findings, files) {
     filesRead: textFiles.length,
     filesPartial: partialFiles.size,
     filesNotInspected: files.filter((f) => f.kind === 'opaque').length,
+    // npm and PyPI packages: looked up on the public registry, the lookup
+    // failed, or not looked up at all (offline, --no-registry, or over the limit).
+    packagesEligible: packages.filter(registryEligible).length,
+    packagesLookedUp: packages.filter((p) => p.registry && 'found' in p.registry).length,
+    packagesLookupFailed: packages.filter((p) => p.registry?.error).length,
+    packagesNotLookedUp: packages.filter((p) => p.registry?.skipped).length,
   };
 }
 
@@ -140,6 +146,12 @@ async function lookupPackage(ref, fetcher, fetchOpts) {
   }
 }
 
+// Packages Cleat can look up: npm and PyPI names installed from the public registry.
+export const registryEligible = (p) => p.source === 'registry' && ['npm', 'pypi'].includes(p.ecosystem);
+export const MAX_REGISTRY_LOOKUPS = 30;
+export const SKIP_REGISTRY_OFF = 'registry lookups turned off (--no-registry)';
+export const SKIP_REGISTRY_LIMIT = `over the limit of ${MAX_REGISTRY_LOOKUPS} registry lookups per skill`;
+
 export const SKIP_SAFETY = 'over the safety limit';
 export const SKIP_MENTION = 'over the limit for plain mentions';
 
@@ -160,6 +172,7 @@ export async function scanSkill(dir, opts = {}) {
     timeoutMs = 15000,
     mcp = false, // also read the tool list of MCP servers the skill tells the agent to add
     checkOwners = false, // also check that each GitHub user or organisation linked to still exists
+    registry = true, // look up npm and PyPI package names on the public registries
     mcpFetcher, // tests only: the fetcher used for MCP requests
     _fetchReserved = false, // tests only
     _allow, // tests only: lets MCP checks talk to 127.0.0.1
@@ -226,20 +239,37 @@ export async function scanSkill(dir, opts = {}) {
     notes.push(`${mcpRefs.length} MCP server(s) are set up by this skill. Their tool lists were not checked; run with --mcp to fingerprint them.`);
   }
 
-  if (!offline) {
-    const lookups = inventory.packages.filter((p) => p.source === 'registry' && ['npm', 'pypi'].includes(p.ecosystem)).slice(0, 30);
-    await pool(lookups, 4, async (ref) => {
-      ref.registry = await lookupPackage(ref, fetcher, fetchOpts);
-      if (ref.registry?.found === false) {
-        ref.flags.push({
-          id: 'package-not-found', severity: 'high',
-          why: 'No package with this name exists on the public registry. Whoever registers the name next decides what gets installed.',
-        });
-        ref.severity = maxSeverity(ref.severity, 'high');
-      }
-    });
+  // Registry lookups send each package name to registry.npmjs.org or pypi.org.
+  // Every eligible package records whether it was looked up, and why not.
+  const eligible = inventory.packages.filter(registryEligible);
+  const lookups = offline || !registry ? [] : eligible.slice(0, MAX_REGISTRY_LOOKUPS);
+  for (const ref of eligible) {
+    if (offline) ref.registry = { skipped: 'offline' };
+    else if (!registry) ref.registry = { skipped: SKIP_REGISTRY_OFF };
+    else if (!lookups.includes(ref)) ref.registry = { skipped: SKIP_REGISTRY_LIMIT };
   }
+  await pool(lookups, 4, async (ref) => {
+    ref.registry = await lookupPackage(ref, fetcher, fetchOpts);
+    if (ref.registry?.found === false) {
+      ref.flags.push({
+        id: 'package-not-found', severity: 'high',
+        why: 'No package with this name exists on the public registry. Whoever registers the name next decides what gets installed.',
+      });
+      ref.severity = maxSeverity(ref.severity, 'high');
+    }
+  });
   for (const ref of inventory.packages) if (ref.registry === undefined) ref.registry = null;
+  if (!offline && !registry && eligible.length) {
+    notes.push(`${eligible.length} npm or PyPI package(s) were not looked up on the public registry (--no-registry), so Cleat could not check that they exist or whether they changed.`);
+  }
+  const overLimit = eligible.filter((p) => p.registry?.skipped === SKIP_REGISTRY_LIMIT).length;
+  if (overLimit) {
+    notes.push(`${overLimit} npm or PyPI package(s) were not looked up: Cleat looks up at most ${MAX_REGISTRY_LOOKUPS} per skill. They are not covered by a lock.`);
+  }
+  const failedLookups = eligible.filter((p) => p.registry?.error).length;
+  if (failedLookups) {
+    notes.push(`${failedLookups} registry lookup(s) failed, so those packages could not be checked.`);
+  }
 
   // Opt-in and online only, so offline scans and locks are unchanged.
   let owners = null;
@@ -274,11 +304,12 @@ export async function scanSkill(dir, opts = {}) {
       references: { total: references.length, execute: count('execute'), download: count('download'), instruction: count('instruction'), mention: count('mention') },
       packages: packages.length,
       fetched: references.filter((r) => r.fetch && !r.fetch.skipped && r.fetch.ok).length,
-      coverage: coverageOf(references, findings, files),
+      coverage: coverageOf(references, findings, files, packages),
       unreachable: references.filter((r) => r.fetch && !r.fetch.skipped && !r.fetch.ok).length,
       hidden: references.filter((r) => r.hidden.length).length + packages.filter((p) => p.hidden.length).length,
       findings: findings.length,
       skippedByLimit,
+      registry: offline ? 'offline' : registry ? 'on' : 'off',
       ...(owners ? { githubOwners: owners } : {}),
     },
     references,

@@ -22,8 +22,12 @@ will:
    skill's own files have not.
 
 It needs Node 18 or newer and nothing else. No packages, no account, no API
-key. Nothing about your skills leaves your machine except the requests to the
-links the skill itself contains.
+key. Your skill files never leave your machine. Cleat does make network
+requests: to the links the skill itself contains, and, for each npm or PyPI
+package the skill installs, a lookup of that package's name on the public
+registry (`registry.npmjs.org` or `pypi.org`). If your package names are
+confidential, add `--no-registry`; `--offline` sends nothing at all. The full
+list is under [What leaves your machine](#what-leaves-your-machine).
 
 ## Why
 
@@ -77,7 +81,7 @@ Or copy the `skills/cleat` folder into your agent's skills directory.
 ## Check skills in CI
 
 ```yaml
-- uses: baulintech/cleat@v0.4.1
+- uses: baulintech/cleat@v0.6.0
   with:
     path: .claude/skills
 ```
@@ -125,6 +129,13 @@ skill, so `lock` and `verify` agree wherever you run them from; if there is
 none, it uses `.cleat` in the current folder. Pass `--state-dir` to choose.
 Each lock belongs to one skill folder, so skills that share a name never
 overwrite each other's baseline.
+
+`verify` reports how much it could compare: how many locked links and
+packages were checked, and which could not be (a failed fetch, a fetch limit,
+or a failed registry lookup). If anything was not compared it says
+`NOT FULLY VERIFIED` rather than `UNCHANGED`. Add `--strict` to make that
+exit 1, so a CI job cannot pass on a partial check.
+Add `--no-registry` to skip npm and PyPI lookups (see below).
 
 Every link the agent is told to read, download or run is fetched, riskiest
 first, up to a safety limit of 500 per run (`--max-fetch`). Plain mentions are
@@ -203,6 +214,24 @@ the fetcher is deliberately strict:
 
 Details are in [`threat-model.md`](skills/cleat/references/threat-model.md).
 
+## What leaves your machine
+
+Cleat never uploads a skill's files. These are all the requests it makes:
+
+| Request | When | What it reveals |
+|---|---|---|
+| `GET` to each link in the skill | `scan`, `lock`, `verify` (not `--offline`) | The links themselves, to their hosts |
+| `GET https://registry.npmjs.org/<name>/latest` or `https://pypi.org/pypi/<name>/json` | For each npm or PyPI package the skill installs, up to 30 per skill (not `--offline` or `--no-registry`) | Each package name, to npm or PyPI |
+| MCP `initialize` and `tools/list` | Only with `--mcp` | The MCP server address, to that server |
+| `GET https://github.com/<owner>` | Only with `--check-owners` | Each GitHub owner name, to GitHub |
+
+`--no-registry` turns the package lookups off, for skills that install
+internal packages whose names should stay private. Cleat then cannot tell if
+a package is missing from the registry or changed after it was locked, and
+`verify` lists those packages as not compared. `--offline` sends nothing.
+
+In the GitHub Action, set `registry: false` for the same effect.
+
 ## What it does not do
 
 - It does not run the skill, so run-time behaviour is out of scope.
@@ -256,8 +285,11 @@ Any agent that loads skills from a `SKILL.md` file, including Claude Code,
 Codex and Cursor. It also runs on its own with Node.js 18 or newer, and in CI.
 
 **Does it run the skill or send my files anywhere?**
-No. Cleat only reads. Its only network requests go to the links in the skill,
-read-only, through a fetcher that refuses private and local addresses.
+It never runs the skill or uploads its files. It fetches the links in the
+skill, read-only, through a fetcher that refuses private and local addresses,
+and looks up the names of npm and PyPI packages the skill installs on those
+public registries. Use `--no-registry` to keep package names private, or
+`--offline` to send nothing. See [What leaves your machine](#what-leaves-your-machine).
 
 **Is it free?**
 Yes. Cleat is MIT licensed, with no account, API key or dependencies.

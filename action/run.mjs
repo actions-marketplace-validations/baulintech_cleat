@@ -29,6 +29,8 @@ const offline = input('OFFLINE', 'false') === 'true';
 const maxFetch = input('MAX_FETCH');
 const stateDir = input('STATE_DIR');
 const annotate = input('ANNOTATE', 'true') === 'true';
+const strict = input('STRICT', 'false') === 'true';
+const registry = input('REGISTRY', 'true') !== 'false';
 const paths = input('PATH', '.').split(/\r?\n|,/).map((p) => p.trim()).filter(Boolean);
 
 const isSkillFile = (name) => /^skill\.md$/i.test(name);
@@ -75,6 +77,8 @@ function findSkills(root) {
 function runCleat(dir) {
   const args = [CLI, command, dir, '--json'];
   if (offline) args.push('--offline');
+  if (!registry) args.push('--no-registry');
+  if (strict && command === 'verify') args.push('--strict');
   if (failOn) args.push('--fail-on', failOn);
   if (maxFetch) args.push('--max-fetch', maxFetch);
   if (stateDir) args.push('--state-dir', resolve(workspace, stateDir));
@@ -124,10 +128,30 @@ function itemsOf(run) {
   return items.sort((a, b) => rank(b.severity) - rank(a.severity));
 }
 
+// Short coverage text for the summary table.
+function scanCoverage(s) {
+  const c = s.coverage || {};
+  if (s.offline) return 'offline: nothing fetched';
+  const links = `links ${c.pagesFetched ?? 0} fetched${c.pagesFailed ? `, ${c.pagesFailed} failed` : ''}${c.pagesNotFetched ? `, ${c.pagesNotFetched} not fetched` : ''}`;
+  if (!c.packagesEligible) return links;
+  return `${links}; packages ${c.packagesLookedUp}/${c.packagesEligible} looked up${c.packagesLookupFailed ? `, ${c.packagesLookupFailed} failed` : ''}${c.packagesNotLookedUp ? `, ${c.packagesNotLookedUp} not looked up` : ''}`;
+}
+function verifyCoverage(r) {
+  if (r.offline) return 'offline: remote content not compared';
+  const c = r.coverage;
+  if (!c) return '';
+  return `links ${c.links.compared}/${c.links.locked} compared; packages ${c.packages.compared}/${c.packages.locked} compared`;
+}
+
 function main() {
   if (!['scan', 'verify'].includes(command)) return fail(`command must be "scan" or "verify", not "${command}".`);
   if (failOn && !SEVERITIES.includes(failOn)) return fail(`fail-on must be one of: ${SEVERITIES.join(', ')}.`);
   if (maxFetch && !/^[1-9]\d*$/.test(maxFetch)) return fail('max-fetch must be a positive whole number.');
+  if (strict && command !== 'verify') return fail('strict only applies to command: verify.');
+  if (strict && offline) return fail('strict cannot be used with offline: nothing remote would be compared.');
+  for (const [name, value] of [['STRICT', 'false'], ['REGISTRY', 'true']]) {
+    if (!['true', 'false'].includes(input(name, value))) return fail(`${name.toLowerCase()} must be "true" or "false".`);
+  }
 
   const skills = [];
   for (const p of paths) {
@@ -159,25 +183,40 @@ function main() {
   const out = [];
   out.push(`## Cleat ${command}`, '');
   out.push(`Checked ${runs.length} skill(s)${offline ? ' offline (nothing fetched)' : ''}. Fails at **${threshold}** or above.`, '');
-  out.push('| Skill | Result | Worst | Items |', '|---|---|---|---|');
+  out.push('| Skill | Result | Worst | Items | Coverage |', '|---|---|---|---|---|');
   for (const run of runs) {
     const r = run.json;
     let result;
     let worst = '';
     let count = '';
+    let coverage = '';
     if (run.error) {
       result = `could not run: ${md(run.error)}`;
     } else if (command === 'verify') {
-      result = r.changes?.length ? `${r.changes.length} change(s) since lock` : 'unchanged since lock';
+      const gaps = r.offline ? 0 : r.unchecked ?? 0;
+      result = r.changes?.length ? `${r.changes.length} change(s) since lock` : gaps ? 'no changes in what was checked; NOT FULLY VERIFIED' : 'unchanged since lock';
+      if (r.changes?.length && gaps) result += '; NOT FULLY VERIFIED';
       worst = r.changes?.length ? r.maxSeverity : '';
       count = String(r.changes?.length ?? 0);
+      coverage = verifyCoverage(r);
     } else {
       result = r.summary.verdict;
       worst = r.summary.maxSeverity;
       count = String(itemsOf(run).filter((it) => rank(it.severity) >= rank('low')).length);
+      coverage = scanCoverage(r.summary);
     }
     const mark = run.status === 0 ? 'pass' : run.status === 1 ? 'FAIL' : 'ERROR';
-    out.push(`| ${md(rel(run.dir))} | ${mark}: ${md(result)} | ${md(worst)} | ${count} |`);
+    out.push(`| ${md(rel(run.dir))} | ${mark}: ${md(result)} | ${md(worst)} | ${count} | ${md(coverage)} |`);
+  }
+  // What could not be checked, per skill, so "unchanged" is never read as more than it is.
+  for (const run of runs) {
+    const r = run.json;
+    const gaps = command === 'verify' && r && !r.offline ? (r.coverage?.notCompared ?? []).filter((n) => n.usage !== 'mention') : [];
+    if (!gaps.length) continue;
+    out.push('', `### Not compared: ${md(rel(run.dir))}`, '');
+    out.push(`${gaps.length} locked item(s) could not be checked this run, so a change to them would not show above.${r.strict ? ' With strict on, this fails the step.' : ' Set `strict: true` to fail the step when this happens.'}`, '');
+    for (const n of gaps.slice(0, 15)) out.push(`- ${n.kind === 'package' ? 'package' : md(n.usage)} ${md(n.id)}: ${md(n.reason)}`);
+    if (gaps.length > 15) out.push(`- ...and ${gaps.length - 15} more in the JSON report.`);
   }
   for (const run of runs) {
     const items = itemsOf(run).filter((it) => rank(it.severity) >= rank('medium'));

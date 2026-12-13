@@ -61,8 +61,12 @@ export function renderScan(report, { minSeverity = 'info' } = {}) {
       ? 'no pages fetched (offline)'
       : `${c.pagesFetched} page(s) fetched${c.pagesPartial ? `, ${c.pagesPartial} only partially inspected` : ''}${c.pagesFailed ? `, ${c.pagesFailed} failed` : ''}${c.pagesNotFetched ? `, ${c.pagesNotFetched} not fetched` : ''}`;
     const filesTxt = `${c.filesRead} skill file(s) read${c.filesPartial ? `, ${c.filesPartial} only partially` : ''}${c.filesNotInspected ? `, ${c.filesNotInspected} not readable` : ''}`;
-    out.push(`Coverage: ${pages}; ${filesTxt}.`);
-    if (c.pagesPartial || c.filesPartial || c.pagesFailed || c.filesNotInspected) {
+    const pk = c.packagesEligible
+      ? s.offline ? `; ${c.packagesEligible} npm/PyPI package(s) not looked up (offline)`
+        : `; ${c.packagesLookedUp} of ${c.packagesEligible} npm/PyPI package(s) looked up${c.packagesLookupFailed ? `, ${c.packagesLookupFailed} failed` : ''}${c.packagesNotLookedUp ? `, ${c.packagesNotLookedUp} not looked up` : ''}`
+      : '';
+    out.push(`Coverage: ${pages}; ${filesTxt}${pk}.`);
+    if (c.pagesPartial || c.filesPartial || c.pagesFailed || c.filesNotInspected || c.packagesLookupFailed || (!s.offline && c.packagesNotLookedUp)) {
       out.push('          The verdict covers only what was read. See the "truncated", "long-lines", "unreachable" and "not-inspected" items below.');
     }
   }
@@ -129,6 +133,7 @@ export function renderScan(report, { minSeverity = 'info' } = {}) {
       const reg = pkg.registry;
       if (reg?.found) out.push(`      registry: exists, newest version ${excerpt(reg.latest, 40)}`);
       else if (reg?.error) out.push(`      registry: lookup failed (${excerpt(reg.error, 80)})`);
+      else if (reg?.skipped && reg.skipped !== 'offline') out.push(`      registry: not looked up: ${reg.skipped}`);
     }
   }
 
@@ -160,14 +165,29 @@ export function renderVerify(report, result, lock) {
   out.push(`Cleat verify for skill "${report.skill.name}"`);
   out.push(`Locked: ${lock.lockedAt}   Checked: ${report.generatedAt}`);
   out.push('');
-  const gap = result.offline
-    ? 'Offline check: the skill\'s own files and the links and packages it references were compared. Remote content was not fetched; run verify without --offline to check it.'
-    : result.unchecked
-      ? `Not compared: ${result.unchecked} link(s) could not be fetched this time (unreachable, reserved, templated or over a fetch limit).`
-      : null;
+  const cov = result.coverage;
+  const gapCount = result.offline ? 0 : result.unchecked;
+  const mentionGaps = !result.offline && cov ? cov.links.notCompared - cov.links.actedOnNotCompared : 0;
+  const coverageLine = cov && !result.offline
+    ? `Coverage: ${cov.links.compared} of ${cov.links.locked} locked link(s) compared${cov.links.neverFetched ? ` (${cov.links.neverFetched} never fetched by design: templates or reserved hosts)` : ''}; ${cov.packages.compared} of ${cov.packages.locked} locked npm/PyPI package(s) compared.`
+    : null;
+  const gapLines = [];
+  if (result.offline) {
+    gapLines.push('Offline check: the skill\'s own files and the links and packages it references were compared. Remote content was not fetched; run verify without --offline to check it.');
+  } else if (cov && (gapCount || mentionGaps)) {
+    const shown = cov.notCompared.filter((n) => n.usage !== 'mention').slice(0, 10);
+    if (gapCount) gapLines.push(`NOT COMPARED: ${gapCount} locked item(s) could not be checked this time, so any change to them is unknown:`);
+    for (const n of shown) gapLines.push(`  - ${n.kind === 'package' ? 'package' : n.usage} ${excerpt(n.id, 160)}: ${n.reason}`);
+    if (gapCount > shown.length) gapLines.push(`  - ...and ${gapCount - shown.length} more in the JSON output.`);
+    if (mentionGaps) gapLines.push(`${mentionGaps} locked plain mention(s) were not fetched. Mentions do not tell the agent to do anything.`);
+  }
+  if (result.strictFailed) gapLines.push(`FAILED (--strict): ${gapCount} locked link(s) or package(s) could not be compared.`);
   if (!result.changes.length) {
-    out.push(gap ? 'UNCHANGED, as far as could be checked.' : 'UNCHANGED. Everything this skill points to matches what was locked.');
-    if (gap) out.push(gap);
+    if (result.offline) out.push('UNCHANGED, as far as could be checked offline.');
+    else if (gapCount) out.push('NOT FULLY VERIFIED. No changes in what could be checked, but some locked items could not be compared.');
+    else out.push('UNCHANGED. Everything this skill points to that Cleat could check matches what was locked.');
+    if (coverageLine) out.push(coverageLine);
+    out.push(...gapLines);
     return out.join('\n') + '\n';
   }
   const serious = result.changes.filter((c) => rank(c.severity) >= rank('medium')).length;
@@ -185,7 +205,7 @@ export function renderVerify(report, result, lock) {
     for (const line of c.detail?.diff?.removedSample || []) out.push(`      removed  ${quote(line).trim()}`);
     for (const line of c.detail?.diff?.addedSample || []) out.push(`      added  ${quote(line).trim()}`);
   }
-  if (gap) out.push('', gap);
+  if (coverageLine || gapLines.length) out.push('', ...(coverageLine ? [coverageLine] : []), ...gapLines);
   out.push('', 'If you have reviewed these changes and accept them, run "lock" again to record the new state.');
   return out.join('\n') + '\n';
 }

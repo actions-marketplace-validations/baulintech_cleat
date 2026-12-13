@@ -20,7 +20,7 @@
  "description": "Free, open-source agent skill scanner. Lists every link, download and package an AI agent skill (SKILL.md) depends on, including hidden ones, fetches them read-only, and locks them so later changes are caught. Addresses OWASP AST05.",
  "applicationCategory": "SecurityApplication",
  "operatingSystem": "Windows, macOS, Linux (Node.js 18 or newer)",
- "softwareVersion": "0.4.1",
+ "softwareVersion": "0.6.0",
  "license": "https://opensource.org/licenses/MIT",
  "url": "https://cleat.baulin.co.uk/",
  "codeRepository": "https://github.com/baulintech/cleat",
@@ -80,7 +80,7 @@
    "name": "Does Cleat run the skill or send my files anywhere?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "No. Cleat only reads. Its only network requests go to the links in the skill, read-only, through a fetcher that refuses private and local addresses."
+    "text": "It never runs the skill or uploads its files. It fetches the links in the skill, read-only, through a fetcher that refuses private and local addresses, and looks up the names of npm and PyPI packages the skill installs on those public registries. Use --no-registry to keep package names private, or --offline to send nothing."
    }
   },
   {
@@ -318,7 +318,7 @@ footer img { height: 30px; }
       <details><summary>What is OWASP AST05?</summary><p>AST05, Untrusted External Instructions, is a risk in the OWASP Agentic Skills Top 10: a skill that tells the agent to read, download or run content hosted somewhere else, which can change after the skill was reviewed. Cleat records a fingerprint of that content and reports when it changes.</p></details>
       <details><summary>How is Cleat different from other skill scanners?</summary><p>Many scanners read only the skill&#x27;s own files. Cleat also fetches what the skill&#x27;s links serve today, locks it, and tells you later if it moved, even when the skill&#x27;s files are unchanged.</p></details>
       <details><summary>Which agents does Cleat work with?</summary><p>Any agent that loads skills from a SKILL.md file, including Claude Code, Codex and Cursor. It also runs on its own with Node.js 18 or newer, and as a CI step.</p></details>
-      <details><summary>Does Cleat run the skill or send my files anywhere?</summary><p>No. Cleat only reads. Its only network requests go to the links in the skill, read-only, through a fetcher that refuses private and local addresses.</p></details>
+      <details><summary>Does Cleat run the skill or send my files anywhere?</summary><p>It never runs the skill or uploads its files. It fetches the links in the skill, read-only, through a fetcher that refuses private and local addresses, and looks up the names of npm and PyPI packages the skill installs on those public registries. Use --no-registry to keep package names private, or --offline to send nothing.</p></details>
       <details><summary>Is Cleat free?</summary><p>Yes. Cleat is open source under the MIT licence, with no account, API key or dependencies.</p></details>
     </div>
     <p class="note">New to this? Follow the <a href="https://github.com/baulintech/cleat/blob/main/docs/getting-started.md">getting started guide</a>.</p>

@@ -3,6 +3,7 @@
 import { mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
 import { join, relative, resolve, dirname, sep } from 'node:path';
 import { maxSeverity, rank, sha256, excerpt } from './util.mjs';
+import { specsAllow } from './versions.mjs';
 
 const SNAPSHOT_CAP = 256 * 1024;
 const snapshotName = (id) => `${sha256(id).slice(0, 16)}.txt`;
@@ -195,6 +196,9 @@ export function classifyDrift({ usage, newFlags = [], newHosts = [], diff }) {
   return usage === 'download' ? 'executable' : 'instruction';
 }
 
+// Skip reasons that hold on every run, so they are not a coverage gap.
+const PERMANENT_SKIPS = new Set(['template URL, filled in at run time', 'reserved or local host']);
+
 const BY_USAGE = { execute: 'high', download: 'high', instruction: 'medium', mention: 'low' };
 
 // An MCP server's tool list: what the agent is offered, and how each tool is
@@ -246,6 +250,11 @@ export async function compare(lock, report, snapshots, stateDir) {
   }
 
   const locked = new Map(lock.references.map((r) => [r.id, r]));
+  // Coverage: which locked links and packages were actually compared this time.
+  const notCompared = [];
+  let linksCompared = 0;
+  let packagesCompared = 0;
+  let unfetchable = 0;
   const current = new Map([...report.references, ...report.packages].map((r) => [r.id, r]));
 
   for (const [id, ref] of current) {
@@ -264,14 +273,32 @@ export async function compare(lock, report, snapshots, stateDir) {
     if (old.kind === 'package') {
       const was = old.registry;
       const now = ref.registry;
-      if (!was || !now || was.error || now.error) continue;
+      const eligible = (ref.source || 'registry') === 'registry' && ['npm', 'pypi'].includes(ref.ecosystem);
+      const looked = (x) => x && 'found' in x;
+      if (!looked(was) || !looked(now)) {
+        if (eligible) {
+          const reason = !looked(now)
+            ? (now?.error ? `registry lookup failed (${excerpt(now.error, 80)})` : `not looked up: ${now?.skipped || 'no lookup'}`)
+            : `not looked up when locked: ${was?.error ? `lookup failed (${excerpt(was.error, 60)})` : was?.skipped || 'no lookup'}`;
+          notCompared.push({ id, kind: 'package', usage: ref.exec ? 'execute' : 'install', reason });
+        }
+        continue;
+      }
+      packagesCompared++;
       if (was.found && now.found === false) {
         push(id, 'package-disappeared', 'high', 'This package existed when locked and is now gone from the registry. Whoever re-registers the name controls it.');
       } else if (was.found === false && now.found) {
         push(id, 'package-appeared', 'high', `This package did not exist when locked and now does (version ${excerpt(now.latest, 40)}). Someone has registered the name.`);
       } else if (was.found && now.found && old.pinned === false && was.latest !== now.latest) {
-        push(id, 'package-updated', ref.exec ? 'medium' : 'low',
-          `Unpinned package moved from ${excerpt(was.latest, 40)} to ${excerpt(now.latest, 40)}. The skill will now install the new version.`);
+        // The registry's newest version is not always one the skill can get:
+        // "foo@^1.0.0" never installs 2.0.0.
+        if (specsAllow(ref.ecosystem, ref.specs, now.latest) === false) {
+          push(id, 'package-published-outside-range', 'info',
+            `A newer version, ${excerpt(now.latest, 40)}, was published, but the skill asks for ${excerpt(ref.specs.join(', '), 80)}, which does not allow it. Cleat checks only the newest version, so a release inside that range may still have changed what is installed.`);
+        } else {
+          push(id, 'package-updated', ref.exec ? 'medium' : 'low',
+            `Unpinned package moved from ${excerpt(was.latest, 40)} to ${excerpt(now.latest, 40)}. The skill will now install the new version.`);
+        }
       } else if (was.found && now.found && was.latest === now.latest && was.integrity && now.integrity && was.integrity !== now.integrity) {
         push(id, 'package-content-changed', 'high', `Version ${excerpt(now.latest, 40)} has different contents from when it was locked, under the same version number.`);
       }
@@ -282,7 +309,14 @@ export async function compare(lock, report, snapshots, stateDir) {
 
     const was = old.fetch || {};
     const now = ref.fetch || {};
-    if (was.skipped || now.skipped) continue;
+    if (was.skipped || now.skipped || !ref.fetch) {
+      const reason = now.skipped || !ref.fetch ? `not fetched: ${now.skipped || 'no fetch'}` : `not fetched when locked: ${was.skipped}`;
+      // Template URLs and reserved hosts are never fetched, by design; they are not a gap in this run.
+      if (ref.templated || PERMANENT_SKIPS.has(now.skipped)) unfetchable++;
+      else notCompared.push({ id, kind: 'link', usage: ref.usage, reason });
+      continue;
+    }
+    linksCompared++;
     const base = BY_USAGE[ref.usage] || 'low';
 
     if (was.ok && !now.ok) {
@@ -323,7 +357,25 @@ export async function compare(lock, report, snapshots, stateDir) {
   }
 
   changes.sort((a, b) => rank(b.severity) - rank(a.severity) || a.id.localeCompare(b.id));
-  // Links that could not be fetched this time were not compared with anything.
-  const unchecked = report.references.filter((r) => !r.fetch || r.fetch.skipped || !r.fetch.ok).length;
-  return { changes, maxSeverity: maxSeverity(changes.map((c) => c.severity)), unchecked };
+  const still = [...locked.keys()].filter((id) => current.has(id)).map((id) => locked.get(id));
+  const gaps = (kind, pred = () => true) => notCompared.filter((n) => n.kind === kind && pred(n)).length;
+  const coverage = {
+    links: {
+      locked: still.filter((r) => r.kind !== 'package').length,
+      compared: linksCompared,
+      notCompared: gaps('link'),
+      actedOnNotCompared: gaps('link', (n) => n.usage !== 'mention'),
+      neverFetched: unfetchable,
+    },
+    packages: {
+      locked: still.filter((r) => r.kind === 'package' && (current.get(r.id)?.source || 'registry') === 'registry' && ['npm', 'pypi'].includes(r.ecosystem)).length,
+      compared: packagesCompared,
+      notCompared: gaps('package'),
+    },
+    notCompared: notCompared.sort((a, b) => a.id.localeCompare(b.id)),
+  };
+  // `unchecked`: locked links the agent acts on, and locked packages, that
+  // could not be compared. --strict fails on any of them.
+  const unchecked = coverage.links.actedOnNotCompared + coverage.packages.notCompared;
+  return { changes, maxSeverity: maxSeverity(changes.map((c) => c.severity)), unchecked, coverage };
 }

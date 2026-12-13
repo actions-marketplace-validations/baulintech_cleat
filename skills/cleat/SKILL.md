@@ -62,6 +62,10 @@ found, 2 means the command could not run (the message says why).
 Add `--offline` when there is no network. Then say clearly that remote content
 was not checked.
 
+Cleat looks up each npm or PyPI package name on the public registry. If the
+person says their package names are private, add `--no-registry` and tell them
+those packages were not checked against the registry.
+
 If the scan lists MCP servers the skill tells the agent to add, run it again
 with `--mcp`, and use `--mcp` for `lock` and `verify` too. Cleat then asks
 each server for its tool list (it never calls a tool) and records it, so
@@ -170,6 +174,12 @@ person still decides. The serious ones are:
   content did not)
 - `remote-appeared` (a link that was dead on review day now serves content)
 - `package-disappeared`, `package-appeared`, `package-content-changed`
+
+Also report coverage. If `unchecked` is above 0, list each entry of
+`coverage.notCompared` with its `reason` and say the skill was not fully
+verified: those links or packages could have changed without Cleat seeing it.
+Never say "unchanged" when `unchecked` is above 0. Add `--strict` to make that
+case exit 1.
 
 Run `lock` again only after the person has seen the changes and asked you to
 accept them. Never re-lock on your own to make a warning go away.
