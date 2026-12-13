@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: baulintech/cleat@v0.5.0
+      - uses: baulintech/cleat@v0.6.0
         with:
           path: .claude/skills
 ```
@@ -31,7 +31,7 @@ The step fails when a skill has anything rated **high** or above. Change that
 with `fail-on`.
 
 Pin actions you did not write. For a security check this matters more, not
-less: replace `@v0.5.0` with the full commit SHA of that release, so the code
+less: replace `@v0.6.0` with the full commit SHA of that release, so the code
 that checks your skills cannot change under you.
 
 ## Notice when a reviewed skill changes
@@ -60,7 +60,7 @@ that changed upstream while the skill itself stayed the same.
        runs-on: ubuntu-latest
        steps:
          - uses: actions/checkout@v4
-         - uses: baulintech/cleat@v0.5.0
+         - uses: baulintech/cleat@v0.6.0
            with:
              path: .claude/skills
              command: verify
@@ -120,7 +120,7 @@ show the changed lines.
 To keep the full report:
 
 ```yaml
-      - uses: baulintech/cleat@v0.5.0
+      - uses: baulintech/cleat@v0.6.0
         id: cleat
         with:
           path: .claude/skills

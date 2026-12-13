@@ -81,7 +81,7 @@ Or copy the `skills/cleat` folder into your agent's skills directory.
 ## Check skills in CI
 
 ```yaml
-- uses: baulintech/cleat@v0.5.0
+- uses: baulintech/cleat@v0.6.0
   with:
     path: .claude/skills
 ```
