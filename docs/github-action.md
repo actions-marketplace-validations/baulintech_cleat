@@ -70,6 +70,30 @@ The step fails at **medium** or above, which includes any edit to a locked
 skill's own files. After you review a change, lock again and commit the new
 lockfile.
 
+The summary shows how much was compared for each skill. When a locked link or
+package could not be checked (a fetch failed, a limit was hit, or a registry
+lookup failed), the skill reads **NOT FULLY VERIFIED** instead of
+"unchanged since lock", and the items are listed. Add `strict: true` to fail
+the step when that happens:
+
+```yaml
+           with:
+             path: .claude/skills
+             command: verify
+             strict: true
+```
+
+### What goes into `.cleat`
+
+`lock` writes a lockfile per skill (hashes, links, package versions) and, by
+default, a `snapshots/` folder with a copy of the text each link served, up to
+256 KB each, so `verify` can show which lines changed. Committing `.cleat`
+commits those copies too. They are copies of public pages the skill links to,
+but check that you are happy to keep them in your repository, and expect the
+folder to grow with the number of links. Lock with `--no-snapshots` to keep
+only the fingerprints; `verify` then still detects every change but cannot
+show the changed lines.
+
 ## Inputs
 
 | Input | Default | What it does |
@@ -78,6 +102,8 @@ lockfile.
 | `command` | `scan` | `scan` checks each skill now; `verify` compares it with its committed lockfile. |
 | `fail-on` | `high` (scan), `medium` (verify) | Fail at or above `info`, `low`, `medium`, `high` or `critical`. |
 | `offline` | `false` | Fetch nothing. Checks the skill's own files and what they reference. |
+| `strict` | `false` | `verify` only. Fail when any locked link the skill acts on, or any locked package, could not be compared this run. |
+| `registry` | `true` | Look up npm and PyPI package names on the public registries. Set `false` if the names are confidential; those packages are then not checked. |
 | `max-fetch` | `500` | Safety limit on links fetched per skill. |
 | `state-dir` | nearest `.cleat` above each skill | Where lockfiles live, relative to the repository. |
 | `annotate` | `true` | Add findings as annotations on the files. |
