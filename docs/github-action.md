@@ -47,16 +47,21 @@ that changed upstream while the skill itself stayed the same.
    git add .cleat && git commit -m "Lock reviewed skills"
    ```
 
-2. Verify in CI, on pull requests and on a schedule, so upstream changes are
-   caught even when nobody touches the repository:
+2. Verify in CI on a schedule, so upstream changes are caught even when nobody
+   touches the repository. Save this as `.github/workflows/cleat-verify.yml`:
 
    ```yaml
+   name: cleat-verify
    on:
-     pull_request:
      schedule:
-       - cron: '17 6 * * 1'
+       - cron: '17 6 * * *' # every day at 06:17 UTC
+     pull_request:
+       paths: ['.claude/skills/**', '.cleat/**']
+     workflow_dispatch:
+   permissions:
+     contents: read
    jobs:
-     cleat:
+     verify:
        runs-on: ubuntu-latest
        steps:
          - uses: actions/checkout@v4
@@ -64,6 +69,7 @@ that changed upstream while the skill itself stayed the same.
            with:
              path: .claude/skills
              command: verify
+             strict: true
    ```
 
 The step fails at **medium** or above, which includes any edit to a locked
@@ -73,15 +79,12 @@ lockfile.
 The summary shows how much was compared for each skill. When a locked link or
 package could not be checked (a fetch failed, a limit was hit, or a registry
 lookup failed), the skill reads **NOT FULLY VERIFIED** instead of
-"unchanged since lock", and the items are listed. Add `strict: true` to fail
-the step when that happens:
+"unchanged since lock", and the items are listed. `strict: true` fails the
+step when that happens, so a job cannot pass on a partial check. A site that
+is down for a few minutes will then fail a run too; re-run the job, or drop
+`strict` if you would rather see those gaps in the summary only.
 
-```yaml
-           with:
-             path: .claude/skills
-             command: verify
-             strict: true
-```
+Pin the action to a commit SHA in place of `@v0.6.0`, as described above.
 
 ### What goes into `.cleat`
 
