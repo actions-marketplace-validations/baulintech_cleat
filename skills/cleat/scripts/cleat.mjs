@@ -8,6 +8,7 @@ import { writeLock, readLock, compare } from './lib/lock.mjs';
 import { renderScan, renderVerify } from './lib/report.mjs';
 import { SEVERITIES, rank, VERSION } from './lib/util.mjs';
 import { shouldShowBanner, renderBanner } from './lib/banner.mjs';
+import { recogniseCleat } from './lib/self.mjs';
 
 const HELP = `cleat ${VERSION}
 
@@ -171,7 +172,12 @@ async function main() {
   });
 
   if (command === 'scan') {
+    // An unmodified copy of Cleat matches its own rules. Its findings are
+    // still listed, but it does not fail the run. Recognised by content only.
+    const self = await recogniseCleat(dir);
+    if (self) report.self = { cleat: self.version, match: self.match };
     process.stdout.write(args.json ? JSON.stringify(report, null, 2) + '\n' : renderScan(report));
+    if (self) return 0;
     return rank(report.summary.maxSeverity) >= rank(args['fail-on'] || 'high') ? 1 : 0;
   }
 

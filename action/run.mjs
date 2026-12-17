@@ -94,9 +94,13 @@ function runCleat(dir) {
 }
 
 // One list of items per skill: { severity, title, why, file, line }.
+// An unmodified copy of Cleat (recognised by content, see lib/self.mjs) matches
+// its own rules. It is listed in the summary but not annotated or counted.
+const isSelf = (run) => command === 'scan' && Boolean(run.json?.self);
+
 function itemsOf(run) {
   const r = run.json;
-  if (!r) return [];
+  if (!r || isSelf(run)) return [];
   const items = [];
   if (command === 'verify') {
     // verify's JSON lists changes, not where each link sits, so changes are
@@ -199,6 +203,9 @@ function main() {
       worst = r.changes?.length ? r.maxSeverity : '';
       count = String(r.changes?.length ?? 0);
       coverage = verifyCoverage(r);
+    } else if (isSelf(run)) {
+      result = `Cleat ${r.self.cleat} itself, unmodified: its own rules match, not counted`;
+      coverage = scanCoverage(r.summary);
     } else {
       result = r.summary.verdict;
       worst = r.summary.maxSeverity;
@@ -237,7 +244,7 @@ function main() {
   const reportFile = join(reportDir, 'cleat-report.json');
   writeFileSync(reportFile, JSON.stringify(runs.map(({ dir, status, json, error }) => ({ skill: rel(dir), status, error, result: json })), null, 2));
 
-  const worstOverall = runs.reduce((w, run) => {
+  const worstOverall = runs.filter((run) => !isSelf(run)).reduce((w, run) => {
     const s = command === 'verify' ? (run.json?.changes?.length ? run.json.maxSeverity : 'info') : run.json?.summary?.maxSeverity;
     return s && rank(s) > rank(w) ? s : w;
   }, 'info');
