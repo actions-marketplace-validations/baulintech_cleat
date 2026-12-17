@@ -13,6 +13,12 @@
 The verdict is `high-risk` when anything is high or critical, `review` when the
 worst item is medium, and `no-red-flags` otherwise.
 
+A scan of an unmodified copy of Cleat itself says `CLEAT ITSELF, UNMODIFIED`
+(in JSON, a `self` field beside the usual verdict). Every file matched the
+running copy of Cleat or a published release, so the items listed are Cleat's
+own rule patterns, and the scan exits 0. A skill is never treated this way
+because of its name.
+
 ## How a link is used (`usage`)
 
 | Value | Meaning |

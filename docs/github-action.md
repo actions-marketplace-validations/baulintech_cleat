@@ -30,6 +30,12 @@ jobs:
 The step fails when a skill has anything rated **high** or above. Change that
 with `fail-on`.
 
+If Cleat itself is installed under the path (for example
+`.claude/skills/cleat`), an unmodified copy is listed as passed and not
+counted, because its rule files match its own patterns. It is recognised by
+the content of every file, not by its name, so a changed copy is checked like
+any other skill.
+
 Pin actions you did not write. For a security check this matters more, not
 less: replace `@v0.6.0` with the full commit SHA of that release, so the code
 that checks your skills cannot change under you.

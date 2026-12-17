@@ -248,10 +248,18 @@ Cleat complements skill scanners and sandboxes. It does not replace them.
 
 ## Cleat flags itself
 
-Run Cleat on its own folder and it reports high risk. Its rule file contains
-the patterns it searches for, so they match. Other skill scanners may flag it
-for the same reason. The source is short and has no dependencies, so the
-quickest check is to read it.
+Cleat's rule files contain the patterns it searches for, so a scan of its own
+folder finds them. From 0.6.1, when every file in a skill folder matches the
+running copy of Cleat or a published release, the report says
+`CLEAT ITSELF, UNMODIFIED`, still lists what it found, and the scan exits 0.
+In the GitHub Action that copy shows as passed and is not counted, so a
+`.claude/skills` folder with Cleat installed in it does not fail CI.
+
+Cleat is recognised by its content only, never by its name. One added,
+edited or removed file, or a symlink inside the folder, and it is scanned and
+judged like any other skill. Other skill scanners may still flag Cleat for the
+same reason. The source is short and has no dependencies, so the quickest
+check is to read it.
 
 ## Why "Cleat"
 

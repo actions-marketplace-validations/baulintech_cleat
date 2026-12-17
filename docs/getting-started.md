@@ -136,9 +136,11 @@ node skills/cleat/scripts/cleat.mjs scan test/fixtures/remote-loader-skill --off
 
 ## Common questions
 
-**Cleat says its own folder is high risk.** That's expected. Its rule file
-contains the patterns it searches for, so they match. The source is short and
-has no dependencies if you want to read it.
+**Cleat lists high-risk items in its own folder.** That's expected. Its rule
+files contain the patterns it searches for, so they match. From 0.6.1, an
+unmodified copy of Cleat is reported as `CLEAT ITSELF, UNMODIFIED` and does not
+fail the scan or the GitHub Action. Any change to its files means a normal
+verdict. The source is short and has no dependencies if you want to read it.
 
 **"No SKILL.md ... this does not look like a skill".** Point Cleat at the folder that
 contains the skill's `SKILL.md` file, not at the repository that holds it.
