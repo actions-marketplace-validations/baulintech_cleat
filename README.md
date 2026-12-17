@@ -105,6 +105,10 @@ English.
 
 ## Use it directly
 
+To look at one skill without installing anything, paste its SKILL.md (or pick
+its folder) into the [browser scan](https://cleat.baulin.co.uk/scan/). It runs
+the offline scan in the page, so it does not fetch or lock links.
+
 ```bash
 node skills/cleat/scripts/cleat.mjs scan   path/to/skill
 node skills/cleat/scripts/cleat.mjs lock   path/to/skill
@@ -230,6 +234,10 @@ internal packages whose names should stay private. Cleat then cannot tell if
 a package is missing from the registry or changed after it was locked, and
 `verify` lists those packages as not compared. `--offline` sends nothing.
 
+The [browser scan](https://cleat.baulin.co.uk/scan/) sends nothing either: it
+runs the same offline scan inside the page, and the page's security policy
+blocks every network request.
+
 In the GitHub Action, set `registry: false` for the same effect.
 
 ## What it does not do
@@ -309,6 +317,10 @@ node --test
 ```
 
 The tests use a fake network and a local server, so they run offline.
+
+The browser scan page keeps its own copy of the scanner library in
+`site/scan/lib`. After changing `skills/cleat/scripts/lib`, run
+`node qa/sync-site-scan.mjs`; a test fails until the copy matches.
 
 Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for where to start.
 
