@@ -144,6 +144,10 @@ Or clone the repository and run `node skills/cleat/scripts/cleat.mjs` from it.
 Add `--offline` to check the files without fetching any links, and `--json`
 for machine-readable output. Run with `--help` for every option.
 
+For a quick look without Node, paste a SKILL.md into the
+[browser scan](https://cleat.baulin.co.uk/scan/). It gives the same report as
+`scan --offline` and sends nothing anywhere.
+
 ## Try it on the test skill
 
 The repository includes a deliberately malicious-looking test skill with fake
