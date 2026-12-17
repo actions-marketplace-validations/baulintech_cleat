@@ -242,7 +242,7 @@ footer img { height: 30px; }
     <div class="term" aria-label="Example Cleat output">
       <div class="bar"><i></i><i></i><i></i></div>
 <pre><span class="p">$ </span><span class="c">node cleat.mjs lock doc-helper</span>
-<span class="d">Locked 2 link(s) and 0 package(s)</span>
+<span class="d">Locked 1 link(s) and 0 package(s)</span>
 
 <span class="d"># later, the skill is updated with one new line…</span>
 <span class="p">$ </span><span class="c">node cleat.mjs verify doc-helper</span>
@@ -254,9 +254,10 @@ footer img { height: 30px; }
 <span class="med">MEDIUM</span>   skill-files-changed  skill
       - The skill's own files changed since it was locked (1 edited, 0 added, 0 removed).
 
+Coverage: 1 of 1 locked link(s) compared; 0 of 0 locked npm/PyPI package(s) compared.
 <span class="d">exit code 1</span></pre>
     </div>
-    <p class="cap">Real Cleat 0.1.4 output, lightly trimmed. The install address is made up for the demo.</p>
+    <p class="cap">Real Cleat 0.6.1 output (17 December 2026), lightly trimmed. The install address is made up for the demo.</p>
   </div>
 </section>
 
@@ -281,7 +282,7 @@ footer img { height: 30px; }
           <li>Run the skill, so behaviour that only appears at run time is out of scope</li>
           <li>Guarantee safety: a server can show Cleat one thing and your agent another</li>
           <li>Catch links built at run time or hidden in obfuscated code</li>
-          <li>Judge intent: rules catch known shapes, not every plain-English instruction</li>
+          <li>Judge intent: rules catch known shapes, not every plain-English instruction. As of v0.6.1 it calls 25% of MalSkillBench's instruction-only attacks high-risk (48% flagged), against 72.5% of real-world malicious skills, and marks 1 in 4 popular legitimate skills for review (3.7% high-risk). <a href="https://github.com/baulintech/cleat/blob/main/qa/benchmarks/malskillbench.md">Benchmark results and limits</a></li>
           <li>Replace a human review: it protects what you approved when you locked it</li>
         </ul>
       </div>
