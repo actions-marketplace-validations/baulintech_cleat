@@ -54,7 +54,13 @@ export function renderScan(report, { minSeverity = 'info' } = {}) {
   out.push(`Cleat report for skill "${report.skill.name}"`);
   out.push(`Folder: ${report.skill.dir}`);
   out.push('');
-  out.push(`Verdict: ${VERDICT[s.verdict]}`);
+  if (report.self) {
+    out.push(`Verdict: CLEAT ITSELF, UNMODIFIED. Every file matches ${report.self.match === 'running' ? 'the copy of Cleat running this scan' : 'the published release'} (${report.self.cleat}).`);
+    out.push(`          Its rule files contain the patterns it looks for, so the items below are expected and the scan does not fail.`);
+    out.push(`          Without this match the verdict would be: ${VERDICT[s.verdict]}`);
+  } else {
+    out.push(`Verdict: ${VERDICT[s.verdict]}`);
+  }
   const c = s.coverage;
   if (c) {
     const pages = s.offline
