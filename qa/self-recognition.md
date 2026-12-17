@@ -60,14 +60,19 @@ The red-team suite is unchanged (see `redteam/results/0.6.1.md`).
 
 ## Each release from now on
 
-Add the previous release's hash to `RELEASE_HASHES` in
-`skills/cleat/scripts/lib/self.mjs`, so an older install still matches when the
-Action is pinned to a newer version:
+CI checks this. The `release-hashes` job runs `node qa/check-release-hashes.mjs`,
+which hashes `skills/cleat` at every release tag older than the current version
+and fails if any is missing from, or wrong in, `RELEASE_HASHES` in
+`skills/cleat/scripts/lib/self.mjs`. The failure prints the exact line to add.
+So the release after 0.6.1 cannot pass CI until v0.6.1's hash is listed, and an
+older install still matches when the Action is pinned to a newer version.
+
+To get one hash by hand:
 
 ```bash
 git archive v0.6.1 skills/cleat | tar -x -C /tmp/v0.6.1
 node qa/release-hash.mjs /tmp/v0.6.1/skills/cleat
 ```
 
-Until that is done, a project that installed the previous version and runs the
-Action at the new one sees Cleat reported normally (high risk), as in 0.6.0.
+Checked locally: with all 16 tags listed the script passes; with the 0.6.0 line
+removed it exits 1 and prints that line.

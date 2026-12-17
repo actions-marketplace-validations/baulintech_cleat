@@ -23,6 +23,19 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: node --test
 
+  # Every past release must be in RELEASE_HASHES, so an older install of Cleat
+  # is still recognised as Cleat itself (see qa/self-recognition.md).
+  release-hashes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: node qa/check-release-hashes.mjs
+
   # Run the action from this checkout, the way a user's workflow would.
   action:
     runs-on: ${{ matrix.os }}

@@ -16,8 +16,8 @@ import { createHash } from 'node:crypto';
 import { VERSION } from './util.mjs';
 
 // Content hash of the skills/cleat folder of each published release, made with
-// folderHash below from the release tag. Add the previous release's hash here
-// when cutting a new one (see qa/self-recognition.md).
+// folderHash below from the release tag. CI (qa/check-release-hashes.mjs)
+// fails until every earlier release is listed here (see qa/self-recognition.md).
 export const RELEASE_HASHES = Object.freeze({
   'd283b205e937a072746828d5f7517dc430d678547beea6084f80698d05aaf911': '0.1.1',
   'd8ef6b7388c7007f59dbaf50561f27c07cbb73d4791c9cde730fce99b4f3148a': '0.1.3',
