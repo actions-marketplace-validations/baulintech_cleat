@@ -66,7 +66,7 @@ test('self: a Windows checkout with CRLF line endings still matches', async () =
     for (const e of await readdir(d, { withFileTypes: true })) {
       const p = join(d, e.name);
       if (e.isDirectory()) await walk(p);
-      else await writeFile(p, (await readFile(p, 'utf8')).replace(/\n/g, '\r\n'));
+      else await writeFile(p, (await readFile(p, 'utf8')).replace(/\r?\n/g, '\r\n'));
     }
   };
   await walk(dir);
