@@ -58,7 +58,12 @@
 
     <section id="result" hidden aria-live="polite">
       <div class="verdict"><span id="badge" class="badge"></span><span id="verdict-line"></span></div>
-      <pre id="report"></pre>
+      <div id="cards"></div>
+      <details id="raw">
+        <summary>Show the full text report</summary>
+        <button class="btn ghost" id="copy" type="button">Copy text report</button>
+        <pre id="report"></pre>
+      </details>
     </section>
 
     <div class="limits">

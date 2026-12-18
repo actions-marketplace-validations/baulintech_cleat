@@ -6,6 +6,7 @@ import { mount, Bytes } from './shims/fs.mjs';
 globalThis.Buffer ??= Bytes; // the scanner's file walk uses Buffer.alloc
 const { scanSkill } = await import('./lib/scan.mjs');
 const { renderScan } = await import('./lib/report.mjs');
+const { renderCards } = await import('./view.mjs');
 
 const MAX_FILES = 500;
 const MAX_TOTAL = 20 * 1024 * 1024;
@@ -25,7 +26,9 @@ function show(report) {
   badge.textContent = label;
   badge.className = `badge ${report.summary.verdict}`;
   $('verdict-line').textContent = line;
+  renderCards(report, $('cards'));
   $('report').textContent = renderScan(report);
+  $('raw').open = false;
   $('result').hidden = false;
   $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -88,3 +91,9 @@ $('clear').addEventListener('click', () => {
 
 $('scan').addEventListener('click', run);
 $('scan').disabled = false;
+
+$('copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('report').textContent); $('copy').textContent = 'Copied'; }
+  catch { $('copy').textContent = 'Select the text to copy'; }
+  setTimeout(() => { $('copy').textContent = 'Copy text report'; }, 2000);
+});

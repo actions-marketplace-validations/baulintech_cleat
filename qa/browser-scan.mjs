@@ -60,7 +60,10 @@ for (const dir of dirs) {
   await page.waitForFunction(() => document.querySelector('#scan').textContent === 'Scan' && !document.querySelector('#result').hidden);
   const got = strip(await page.textContent('#report'));
   const badge = await page.getAttribute('#badge', 'class');
-  if (got === want && badge === `badge ${report.summary.verdict}`) same++;
+  const errored = await page.isVisible('#error');
+  const cards = await page.locator('#cards .card').count();
+  const items = report.references.length + report.packages.length + report.findings.length;
+  if (got === want && badge === `badge ${report.summary.verdict}` && !errored && cards === items) same++;
   else diffs.push(dir.split('/').pop());
   await page.click('#clear');
   await page.evaluate(() => { document.querySelector('#result').hidden = true; });
@@ -77,7 +80,7 @@ const blocked = await page.evaluate(async () => {
 await browser.close();
 
 console.log(`Skills compared: ${dirs.length}`);
-console.log(`Identical report and verdict: ${same}`);
+console.log(`Identical report and verdict, one card per item, no error: ${same}`);
 console.log(`Different: ${diffs.length}${diffs.length ? ` (${diffs.join(', ')})` : ''}`);
 console.log(`Paste test verdict: ${pasteBadge}`);
 console.log(`fetch() to another site blocked by the page policy: ${blocked ? 'yes' : 'NO'}`);
