@@ -52,3 +52,23 @@ matches, so CI catches a forgotten sync.
 One display fix found while testing: the site's monospace font turned `<!--`
 and `-->` into arrow ligatures, which hides what an HTML comment looks like.
 Ligatures are off on the scan page.
+
+## 18 December 2026: card view
+
+The result was the raw text report in a dark box, hard to read on a phone.
+It is now a row of count chips (runs as code, downloads, hidden, ...) and one
+card per item, highest severity first, with the reasons as bullets and quoted
+skill text in its own box. Info and low items are folded away. The text
+report is still there under "Show the full text report", with a copy button.
+The cards use the same report object and wording as the text report
+(`site/scan/view.mjs`, built with textContent only).
+
+Also fixed: at phone width the "For the full scan" box pushed the page to
+634 px wide on a 390 px screen (a grid item holding a no-wrap command), so the
+page rendered zoomed out. Now 390 px.
+
+| Check | Before | After |
+|---|---|---|
+| Result on a phone | Raw text in a monospace box | Chips plus one card per item |
+| Page width on iPhone 13 (390 px) | 634 px | 390 px |
+| 61 folders: text report identical to the CLI, one card per item, no error | 61/61 (text only) | 61/61 |
