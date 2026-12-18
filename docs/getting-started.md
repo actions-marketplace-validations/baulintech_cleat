@@ -11,9 +11,11 @@ outside itself, and looks at what those links serve today.
 
 ## What you need
 
-- **Node.js 18 or newer.** Check by running `node --version` in a terminal. If
-  you see a number from 18 up, you're ready. If not, install Node from
-  [nodejs.org](https://nodejs.org).
+- **Node.js 18 or newer** to run Cleat. Check by running `node --version` in
+  a terminal. The `npx skills` installer in step 1 needs **Node 22.20 or
+  newer** (as of its version 1.11). On older Node, copy the folder instead, as
+  shown under [Where Cleat is installed](#where-cleat-is-installed). Install
+  Node from [nodejs.org](https://nodejs.org).
 - **A coding agent** such as Claude Code, Codex or Cursor. Cleat works without
   one too (see [Without an agent](#without-an-agent)).
 
@@ -26,6 +28,20 @@ npx skills add https://github.com/baulintech/cleat --skill cleat
 ```
 
 The installer asks which agents to add Cleat to. Pick the one you use.
+
+### Where Cleat is installed
+
+The installer puts Cleat in your project by default, or in your home folder
+with `-g`. The folder depends on the agent:
+
+| Agent | In the project | With `-g` (all projects) |
+|---|---|---|
+| Claude Code | `.claude/skills/cleat` | `~/.claude/skills/cleat` |
+| Codex, Cursor, Gemini CLI, GitHub Copilot, OpenCode and most others | `.agents/skills/cleat` | `~/.agents/skills/cleat` |
+
+Paths are from the installer's [list of agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md)
+(checked 17 December 2026), which covers the rest. To copy Cleat by hand
+instead, put the repository's `skills/cleat` folder at one of these paths.
 
 ## 2. Check a skill before you install it
 
@@ -93,7 +109,8 @@ stop a build:
 - run: node .claude/skills/cleat/scripts/cleat.mjs verify .claude/skills/the-skill
 ```
 
-Change both paths to wherever your agent keeps its skills.
+Change both paths to wherever your agent keeps its skills (see
+[Where Cleat is installed](#where-cleat-is-installed)).
 
 ### Check automatically with pre-commit
 
@@ -111,17 +128,25 @@ By default the hook runs `--offline` and fails the commit only at `high` or abov
 
 ## Without an agent
 
-Cleat is a single Node.js script. Run it directly from the folder where the
-installer put Cleat:
+Cleat is a single Node.js script. Run it from the folder it was installed to
+(see [Where Cleat is installed](#where-cleat-is-installed)). For a Claude Code
+project install, from the project folder:
 
 ```bash
-node path/to/cleat/scripts/cleat.mjs scan   path/to/skill
-node path/to/cleat/scripts/cleat.mjs lock   path/to/skill
-node path/to/cleat/scripts/cleat.mjs verify path/to/skill
+node .claude/skills/cleat/scripts/cleat.mjs scan   path/to/skill
+node .claude/skills/cleat/scripts/cleat.mjs lock   path/to/skill
+node .claude/skills/cleat/scripts/cleat.mjs verify path/to/skill
 ```
+
+For Codex, Cursor and most other agents, use `.agents/skills/cleat` instead.
+Or clone the repository and run `node skills/cleat/scripts/cleat.mjs` from it.
 
 Add `--offline` to check the files without fetching any links, and `--json`
 for machine-readable output. Run with `--help` for every option.
+
+For a quick look without Node, paste a SKILL.md into the
+[browser scan](https://cleat.baulin.co.uk/scan/). It gives the same report as
+`scan --offline` and sends nothing anywhere.
 
 ## Try it on the test skill
 

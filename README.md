@@ -7,7 +7,7 @@ Tested on the MalSkillBench benchmark: [results and limits](qa/benchmarks/malski
 
 ![Cleat scanning a deliberately malicious-looking test skill: it finds a pipe-to-shell installer, a link hidden in base64, an instruction hidden in invisible Unicode and a script that uploads AWS credentials](docs/demo/cleat-demo.gif)
 
-<sub>A real scan of the test fixture in this repo (`test/fixtures/remote-loader-skill`), run offline so nothing is fetched. Every host in the fixture is fake.</sub>
+<sub>A real Cleat 0.6.1 scan of the test fixture in this repo (`test/fixtures/remote-loader-skill`), run offline so nothing is fetched. Every host in the fixture is fake. Rebuilt with `docs/demo/make-cast.mjs`.</sub>
 
 Cleat is an open-source agent skill scanner: a skill for coding agents
 (Claude Code, Codex, Cursor and anything else that reads `SKILL.md`). Point it at another skill and it
@@ -69,14 +69,18 @@ verify, and catching a change.
 npx skills add https://github.com/baulintech/cleat --skill cleat
 ```
 
-The installer asks which agents to install to. To run it unattended (in docs
+The `skills` installer needs Node 22.20 or newer (as of its version 1.11).
+Cleat itself runs on Node 18 or newer, so on older Node, copy the folder
+instead (below). The installer asks which agents to install to. To run it unattended (in docs
 or CI), name the agent and skip the prompts:
 
 ```bash
 npx skills add https://github.com/baulintech/cleat --skill cleat -a claude-code -y
 ```
 
-Or copy the `skills/cleat` folder into your agent's skills directory.
+Or copy the `skills/cleat` folder into your agent's skills directory. Where
+that is for each agent is in the
+[getting started guide](docs/getting-started.md#where-cleat-is-installed).
 
 ## Check skills in CI
 
@@ -104,6 +108,10 @@ The agent runs the script, reads the result, and explains it in plain
 English.
 
 ## Use it directly
+
+To look at one skill without installing anything, paste its SKILL.md (or pick
+its folder) into the [browser scan](https://cleat.baulin.co.uk/scan/). It runs
+the offline scan in the page, so it does not fetch or lock links.
 
 ```bash
 node skills/cleat/scripts/cleat.mjs scan   path/to/skill
@@ -230,6 +238,10 @@ internal packages whose names should stay private. Cleat then cannot tell if
 a package is missing from the registry or changed after it was locked, and
 `verify` lists those packages as not compared. `--offline` sends nothing.
 
+The [browser scan](https://cleat.baulin.co.uk/scan/) sends nothing either: it
+runs the same offline scan inside the page, and the page's security policy
+blocks every network request.
+
 In the GitHub Action, set `registry: false` for the same effect.
 
 ## What it does not do
@@ -238,6 +250,11 @@ In the GitHub Action, set `registry: false` for the same effect.
 - A server can show a scanner one thing and an agent another. A clean result
   means nothing was found from where Cleat stood.
 - Its red-flag rules catch well-known shapes, not every possible attack.
+  On the MalSkillBench benchmark (as of 0.6.1) it calls 72.5% of real-world
+  malicious skills high-risk, but only 25.4% of attacks written purely as
+  instructions (48.4% flagged for review), and it marks 24.5% of popular
+  legitimate skills for review (3.7% high-risk). See the
+  [benchmark results and limits](qa/benchmarks/malskillbench.md).
 - It records onward links in fetched pages but does not follow them yet.
 - Some pages change on every visit (a date, a visit counter). `verify` still
   reports these, but labels each change (executable, wording, date or counter
@@ -309,6 +326,10 @@ node --test
 ```
 
 The tests use a fake network and a local server, so they run offline.
+
+The browser scan page keeps its own copy of the scanner library in
+`site/scan/lib`. After changing `skills/cleat/scripts/lib`, run
+`node qa/sync-site-scan.mjs`; a test fails until the copy matches.
 
 Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for where to start.
 

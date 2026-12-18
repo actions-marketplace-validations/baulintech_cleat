@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-7IBvWi4+VdztvyrT8EIjuU/EX/tL+qnLuX6WTa5jSuI='; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Scan an agent skill in your browser | Cleat</title>
+<meta name="description" content="Paste a SKILL.md and Cleat checks it in your browser: risky commands, hidden instructions, downloads and links. Nothing is uploaded.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://cleat.baulin.co.uk/scan/">
+<link rel="stylesheet" href="/scan/scan.css">
+<script type="importmap">
+{
+ "imports": {
+  "node:crypto": "/scan/shims/crypto.mjs",
+  "node:path": "/scan/shims/path.mjs",
+  "node:fs": "/scan/shims/fs.mjs",
+  "node:fs/promises": "/scan/shims/fs.mjs",
+  "node:net": "/scan/shims/net.mjs",
+  "node:http": "/scan/shims/offline.mjs",
+  "node:https": "/scan/shims/offline.mjs",
+  "node:dns": "/scan/shims/offline.mjs",
+  "node:url": "/scan/shims/url.mjs"
+ }
+}
+</script>
+<script type="module" src="/scan/app.mjs"></script>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="Cleat home">Cleat<span class="dot">.</span></a>
+    <nav aria-label="Main">
+      <a href="/">Home</a>
+      <a href="https://github.com/baulintech/cleat">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="kicker">Browser scan</div>
+    <h1>Check a skill before you install it</h1>
+    <p class="lead">Paste a SKILL.md, or choose a skill folder. Cleat lists every link, download and package it reaches for, and flags risky commands and hidden instructions.</p>
+    <p class="private"><strong>Nothing leaves your browser.</strong> The scan runs on this page. Its security policy blocks every network request, so the text cannot be sent anywhere, and links in the skill are not opened.</p>
+
+    <div class="panel">
+      <label class="l" for="skill">SKILL.md contents</label>
+      <textarea id="skill" spellcheck="false" placeholder="---&#10;name: my-skill&#10;description: ...&#10;---&#10;&#10;Paste the whole file here."></textarea>
+      <div class="row">
+        <button class="btn primary" id="scan" type="button" disabled>Scan</button>
+        <label class="file">or choose a skill folder: <input type="file" id="folder" webkitdirectory multiple></label>
+        <span id="picked" aria-live="polite"></span>
+        <button class="btn ghost" id="clear" type="button" hidden>Use the text box instead</button>
+      </div>
+      <p id="error" role="alert" hidden></p>
+    </div>
+
+    <section id="result" hidden aria-live="polite">
+      <div class="verdict"><span id="badge" class="badge"></span><span id="verdict-line"></span></div>
+      <div id="cards"></div>
+      <details id="raw">
+        <summary>Show the full text report</summary>
+        <button class="btn ghost" id="copy" type="button">Copy text report</button>
+        <pre id="report"></pre>
+      </details>
+    </section>
+
+    <div class="limits">
+      <div class="box">
+        <h2>What this page does not do</h2>
+        <ul>
+          <li>It does not fetch the skill's links, so it cannot see what they serve today or lock them.</li>
+          <li>It does not look up npm or PyPI packages.</li>
+          <li>Pattern rules catch known shapes of attack. A carefully worded instruction in plain English can still get through.</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h2>For the full scan</h2>
+        <p>Install Cleat as a skill and ask your agent to check the folder. It fetches each link read-only, fingerprints it, and tells you later if it changes.</p>
+        <div class="install"><code><span class="p">$</span> npx skills add https://github.com/baulintech/cleat --skill cleat</code></div>
+        <p class="more"><a href="https://github.com/baulintech/cleat/blob/main/docs/getting-started.md">Getting started</a></p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">Cleat is MIT licensed. &copy; 2026 Baulin Technologies Limited. Same rules as the command-line scan, run offline.</div>
+</footer>
+</body>
+</html>
