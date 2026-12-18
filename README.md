@@ -96,6 +96,26 @@ it finds on the files, and fails the step at **high** or above. With
 skill. See [Cleat in GitHub Actions](docs/github-action.md) for the inputs,
 scheduled checks and pinning.
 
+To catch content that changes after review, lock your skills, commit `.cleat`,
+and run `verify` every day:
+
+```yaml
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: baulintech/cleat@v0.6.0
+        with:
+          path: .claude/skills
+          command: verify
+          strict: true # also fail if a locked link or package could not be checked
+```
+
 ## Use it through your agent
 
 > Check the skill in ./downloads/some-skill before I install it.
