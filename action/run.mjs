@@ -10,6 +10,7 @@ import { readdirSync, statSync, existsSync, appendFileSync, writeFileSync, mkdte
 import { join, resolve, relative, dirname, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { toSarif } from '../skills/cleat/scripts/lib/sarif.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const CLI = join(here, '..', 'skills', 'cleat', 'scripts', 'cleat.mjs');
@@ -31,6 +32,7 @@ const stateDir = input('STATE_DIR');
 const annotate = input('ANNOTATE', 'true') === 'true';
 const strict = input('STRICT', 'false') === 'true';
 const registry = input('REGISTRY', 'true') !== 'false';
+const sarif = input('SARIF', 'false') === 'true';
 const paths = input('PATH', '.').split(/\r?\n|,/).map((p) => p.trim()).filter(Boolean);
 
 const isSkillFile = (name) => /^skill\.md$/i.test(name);
@@ -153,7 +155,7 @@ function main() {
   if (maxFetch && !/^[1-9]\d*$/.test(maxFetch)) return fail('max-fetch must be a positive whole number.');
   if (strict && command !== 'verify') return fail('strict only applies to command: verify.');
   if (strict && offline) return fail('strict cannot be used with offline: nothing remote would be compared.');
-  for (const [name, value] of [['STRICT', 'false'], ['REGISTRY', 'true']]) {
+  for (const [name, value] of [['STRICT', 'false'], ['REGISTRY', 'true'], ['SARIF', 'false']]) {
     if (!['true', 'false'].includes(input(name, value))) return fail(`${name.toLowerCase()} must be "true" or "false".`);
   }
 
@@ -244,6 +246,16 @@ function main() {
   const reportFile = join(reportDir, 'cleat-report.json');
   writeFileSync(reportFile, JSON.stringify(runs.map(({ dir, status, json, error }) => ({ skill: rel(dir), status, error, result: json })), null, 2));
 
+  // SARIF for GitHub code scanning: a view of the same JSON, scan only.
+  let sarifFile = '';
+  if (sarif && command === 'scan') {
+    sarifFile = join(reportDir, 'cleat.sarif');
+    const entries = runs.filter((run) => run.json).map((run) => ({ dir: run.dir, report: run.json }));
+    writeFileSync(sarifFile, JSON.stringify(toSarif(entries, { baseDir: workspace }), null, 2));
+  } else if (sarif) {
+    process.stdout.write('::notice title=Cleat::sarif works with command "scan" only, so no SARIF file was written.\n');
+  }
+
   const worstOverall = runs.filter((run) => !isSelf(run)).reduce((w, run) => {
     const s = command === 'verify' ? (run.json?.changes?.length ? run.json.maxSeverity : 'info') : run.json?.summary?.maxSeverity;
     return s && rank(s) > rank(w) ? s : w;
@@ -253,6 +265,7 @@ function main() {
   if (env.GITHUB_OUTPUT) {
     appendFileSync(env.GITHUB_OUTPUT, [
       `skills=${runs.length}`, `failed=${failed}`, `max-severity=${worstOverall}`, `report=${reportFile}`,
+      ...(sarifFile ? [`sarif=${sarifFile}`] : []),
     ].join('\n') + '\n');
   }
   for (const run of runs.filter((r) => r.error)) {
