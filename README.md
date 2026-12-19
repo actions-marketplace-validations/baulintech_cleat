@@ -93,8 +93,10 @@ that is for each agent is in the
 Cleat checks every skill under the path on each pull request, annotates what
 it finds on the files, and fails the step at **high** or above. With
 `command: verify` it reports what changed since you reviewed and locked each
-skill. See [Cleat in GitHub Actions](docs/github-action.md) for the inputs,
-scheduled checks and pinning.
+skill. With `sarif: true` its findings can also go to the repository's
+**Security** tab through GitHub code scanning. See
+[Cleat in GitHub Actions](docs/github-action.md) for the inputs, scheduled
+checks, code scanning and pinning.
 
 To catch content that changes after review, lock your skills, commit `.cleat`,
 and run `verify` every day:
@@ -150,6 +152,8 @@ skill links to still exists. A deleted or renamed account's name can often be
 registered again, and whoever takes it controls those links. It sends one
 request per owner and needs the network, so it is off by default and refused
 with `--offline`.
+`scan --sarif cleat.sarif` also writes the findings as SARIF 2.1.0 for code
+scanning tools; the JSON report stays the full record.
 Point Cleat at a folder that contains `SKILL.md`; anything else is refused, and
 a mistyped option stops the run rather than being ignored.
 Locks are kept in a `.cleat` folder. Cleat uses the nearest one above the

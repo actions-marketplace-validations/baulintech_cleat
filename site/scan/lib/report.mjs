@@ -92,7 +92,15 @@ export function renderScan(report, { minSeverity = 'info' } = {}) {
       out.push('', `${TAG(ref.severity)}${ref.usage.toUpperCase()}  ${excerpt(ref.url, 200)}`);
       out.push(`      found in: ${ref.occurrences.slice(0, 3).map(where).join(', ')}${ref.occurrences.length > 3 ? `, and ${ref.occurrences.length - 3} more` : ''}`);
       for (const flag of ref.flags) out.push(`      - ${flag.why}`);
-      if (ref.usage === 'execute') out.push('      - The skill runs this content as code.');
+      const chains = ref.occurrences.filter((occ) => occ.execution);
+      if (ref.usage === 'execute' && ref.occurrences.some((occ) => occ.usage === 'execute' && !occ.execution)) {
+        out.push('      - The skill runs this content as code.');
+      }
+      for (const occ of chains.slice(0, 3)) {
+        const { downloadLine, extractLine, executeLine } = occ.execution;
+        const steps = `download line ${downloadLine}${extractLine ? `, extract line ${extractLine}` : ''}, launch line ${executeLine}`;
+        out.push(`      - Possible download-to-execution chain in ${excerpt(occ.file, 160)}: ${steps}. Check which file is launched.`);
+      }
       if (ref.immutable) out.push('      - Pinned to a specific commit, so the content should not change.');
       if (ref.mcp) {
         const t = ref.mcpTools || {};
