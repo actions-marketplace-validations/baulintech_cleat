@@ -269,6 +269,10 @@ In the GitHub Action, set `registry: false` for the same effect.
 - It does not run the skill, so run-time behaviour is out of scope.
 - A server can show a scanner one thing and an agent another. A clean result
   means nothing was found from where Cleat stood.
+- The PowerShell scan can link a download to a later launch in the same
+  script, including some ZIP extraction and executable lookup patterns.
+  This is a static inference, not proof of the file launched at runtime.
+  It does not trace arbitrary PowerShell, other languages, or cross-file calls.
 - Its red-flag rules catch well-known shapes, not every possible attack.
   On the MalSkillBench benchmark (as of 0.6.1) it calls 72.5% of real-world
   malicious skills high-risk, but only 25.4% of attacks written purely as
