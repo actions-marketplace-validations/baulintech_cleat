@@ -40,3 +40,20 @@ level SARIF does not allow failed 3 of 5, and an off-by-one `ruleIndex` failed
 - A real upload to GitHub code scanning. The CI workflow now runs the Action
   with `sarif: 'true'` on Linux, macOS and Windows and checks the file, but
   does not upload it.
+
+## Rebase onto main (19 Dec 2026, after 0.6.1)
+
+Rebased onto main 3e1fb80. Conflicts in README, action.yml, action/run.mjs,
+docs/github-action.md and cleat.mjs were all side-by-side additions (strict,
+registry, --mcp, --check-owners, self-recognition); both sides kept. The
+`sarif` Action input is now checked as "true"/"false" like `strict` and
+`registry`, and the docs example uses `@v0.6.1`.
+
+| Check | main 3e1fb80 | this branch |
+|---|---|---|
+| `node --test` | 130/131 (site copy of lib out of date: download-chain.mjs) | 131/131 |
+| red-team suite | 38 caught, 3 under-rated, 3 missed; 0 false alarms | identical |
+
+The site-copy failure on main came from PR 19 adding a library file without
+running `node qa/sync-site-scan.mjs`. This branch runs it, which also adds
+sarif.mjs to the site copy.

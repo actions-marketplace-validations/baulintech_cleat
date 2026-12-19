@@ -155,7 +155,7 @@ function main() {
   if (maxFetch && !/^[1-9]\d*$/.test(maxFetch)) return fail('max-fetch must be a positive whole number.');
   if (strict && command !== 'verify') return fail('strict only applies to command: verify.');
   if (strict && offline) return fail('strict cannot be used with offline: nothing remote would be compared.');
-  for (const [name, value] of [['STRICT', 'false'], ['REGISTRY', 'true']]) {
+  for (const [name, value] of [['STRICT', 'false'], ['REGISTRY', 'true'], ['SARIF', 'false']]) {
     if (!['true', 'false'].includes(input(name, value))) return fail(`${name.toLowerCase()} must be "true" or "false".`);
   }
 
