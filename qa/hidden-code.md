@@ -76,6 +76,4 @@ once it has run. With a lock in place, `verify --offline` reports
 
 ## Release
 
-No version bump here. The README's versioning rule says a release that adds
-checks raises the middle number, so this fits 0.7.0. `run.mjs --record` keeps
-one table per version, so record the red-team run in the release commit.
+Released in 0.7.0: it adds checks, so the middle number goes up.

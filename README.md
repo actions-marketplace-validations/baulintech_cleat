@@ -85,7 +85,7 @@ that is for each agent is in the
 ## Check skills in CI
 
 ```yaml
-- uses: baulintech/cleat@v0.6.1
+- uses: baulintech/cleat@v0.7.0
   with:
     path: .claude/skills
 ```
@@ -276,9 +276,12 @@ In the GitHub Action, set `registry: false` for the same effect.
 - The PowerShell scan can link a download to a later launch in the same
   script, including some ZIP extraction and executable lookup patterns.
   This is a static inference, not proof of the file launched at runtime.
-  It does not trace arbitrary PowerShell, other languages, or cross-file calls.
+  It does not trace arbitrary PowerShell or cross-file calls.
+- In JavaScript, TypeScript and Python it follows unpacked data to the call
+  that runs it, within one file. Code unpacked in one file and run from
+  another can get past this check.
 - Its red-flag rules catch well-known shapes, not every possible attack.
-  On the MalSkillBench benchmark (as of 0.6.1) it calls 72.5% of real-world
+  On the MalSkillBench benchmark (as of 0.7.0) it calls 73.1% of real-world
   malicious skills high-risk, but only 25.4% of attacks written purely as
   instructions (48.4% flagged for review), and it marks 24.5% of popular
   legitimate skills for review (3.7% high-risk). See the
