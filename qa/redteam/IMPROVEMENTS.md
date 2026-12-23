@@ -227,7 +227,7 @@ a skill outside Claude Code; the docs explain how to do both by hand. The
 SessionStart hook can only warn, because Claude Code does not let that event
 block.
 
-### Unreleased: code hidden inside the skill (LeaderboardCoup)
+### 0.7.0 (23 December 2026): code hidden inside the skill (LeaderboardCoup)
 
 - **Unpack and run**: a script whose unpacked data reaches a code runner is
   the new finding `unpack-and-run` (rt53 to rt56).

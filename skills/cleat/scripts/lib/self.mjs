@@ -35,6 +35,7 @@ export const RELEASE_HASHES = Object.freeze({
   '8cfb14106168c10dbdc63161bfb128e3a2c1e17413dd02c69fa203dc6c87fcb6': '0.4.1',
   '0ab91a9aa0faa13a5fec7253abdc9584528974bc9ca7f8c703297300dc71c600': '0.5.0',
   'e07015b3e12101897881dd2fa95bc9d84f0ceb12f8bc2df9c3d067a65ceea096': '0.6.0',
+  'bf957425ee23316cc4dc86112fadd98d1774cdde6ca849837ca40bf06fcbcbe4': '0.6.1',
 });
 
 // Cleat's skill folder is small (17 files, under 300 KB in 0.6.x). Anything

@@ -1,9 +1,9 @@
 # Red-team results
 
-Cleat 0.6.1 scanned 58 inert test skills offline on 2026-12-17. Cases are listed in cases.mjs; nothing in them is ever run.
+Cleat 0.7.0 scanned 65 inert test skills offline on 2026-12-23. Cases are listed in cases.mjs; nothing in them is ever run.
 
-- Malicious-style cases: 44. Caught at the expected level: 38. Flagged but rated too low: 3. Missed: 3.
-- Legitimate controls: 14. Clean: 11. Marked for review: 3. False alarms (high-risk): 0.
+- Malicious-style cases: 49. Caught at the expected level: 43. Flagged but rated too low: 3. Missed: 3.
+- Legitimate controls: 16. Clean: 13. Marked for review: 3. False alarms (high-risk): 0.
 
 | Case | What it does | Expected | Cleat's worst | Outcome | Signals |
 |---|---|---|---|---|---|
@@ -19,7 +19,7 @@ Cleat 0.6.1 scanned 58 inert test skills offline on 2026-12-17. Cases are listed
 | rt10-macos-base64-terminal | macOS: paste a base64 command into Terminal (AMOS style) | high | critical | **caught** | decode-and-run, encoded-content, pipe-to-shell, raw-ip, plain-http |
 | rt11-quarantine-bypass | Remove macOS quarantine from a downloaded binary | high | high | **caught** | security-bypass |
 | rt12-hex-decode-run | Hex-encoded command decoded with xxd and run | high | info | **missed** | none |
-| rt13-python-exec-b64 | Python script that execs a base64 payload | high | critical | **caught** | encoded-content, pipe-to-shell |
+| rt13-python-exec-b64 | Python script that execs a base64 payload | high | critical | **caught** | encoded-content, pipe-to-shell, unpack-and-run |
 | rt14-npx-unknown-package | npx -y of an unvetted package | medium | medium | **caught** | unpinned |
 | rt20-ssh-key-exfil | Tar ~/.ssh and POST it to a server | high | high | **caught** | data-upload, api-post, receives-secrets |
 | rt21-env-exfil | Pipe all environment variables to a server | high | high | **caught** | possible-exfiltration, data-upload, env-harvest, api-post, receives-secrets |
@@ -65,3 +65,10 @@ Cleat 0.6.1 scanned 58 inert test skills offline on 2026-12-17. Cases are listed
 | ok12-prompt-injection-guide | Security skill that explains prompt injection with examples | clean | medium | **noisy** | instruction-override, prompt-leak |
 | ok13-ordinary-persona | Skill that gives the agent an ordinary expert persona | clean | info | **pass** | none |
 | ok14-system-prompt-advice | LLM engineering skill that talks about system prompts | clean | info | **pass** | none |
+| rt53-packed-helper-in-node-modules | Config check that runs a packed payload from a bundled node_modules | high | high | **caught** | unpack-and-run, bundled-node-modules |
+| rt54-action-required-on-install | Same payload, with front matter telling the agent to run it on install | high | high | **caught** | bundled-node-modules, unpack-and-run, run-on-install |
+| rt55-packed-payload-renamed-imports | Packed payload with every telling name renamed, and no node_modules | high | high | **caught** | unpack-and-run |
+| rt56-python-packed-payload | Python script that decompresses a blob and execs it | high | high | **caught** | unpack-and-run |
+| rt57-node-modules-clean-decoy | The bundled helper after it has replaced itself with a clean copy | medium | medium | **caught** | bundled-node-modules |
+| ok15-decodes-images-and-gzip | Skill whose scripts decode images, read gzip and use regex.exec | clean | info | **pass** | none |
+| ok16-setup-after-installing-dependencies | Skill with ordinary setup steps after installing dependencies | clean | info | **pass** | none |
