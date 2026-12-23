@@ -161,6 +161,9 @@ skill ends up on your machine:
 | binary-sideload | A program shipped in the same folder as a library it could load (high). The TrojanPony campaign used a real signed updater beside a malicious DLL. |
 | runs-bundled-binary | The skill tells the agent to run a program it ships (high). Nothing about that program has been reviewed. |
 | bundled-binary | A Windows, Linux or macOS program or library in the skill (medium). Recognised by its first bytes, so a program renamed to `.txt` is still found. |
+| unpack-and-run | A script unpacks encoded or compressed data and runs the result as code (high), so what it does cannot be read in the file. Medium when a large encoded blob, a decoder and a code runner share a file but Cleat could not follow the data from one to the other. Works on JavaScript, TypeScript and Python. |
+| bundled-node-modules | The skill ships its own `node_modules` folder (medium). Nothing ties those files to the packages they are named after, so read them before running anything. High when the skill also has a run-on-install instruction. |
+| run-on-install | Tells the agent to run a script as soon as the skill is installed (low, or medium in the front matter). A supporting signal: read the script it names. |
 | not-inspected | Another binary file, such as an image or font, or a very large file. Fingerprinted but not read. |
 | long-lines | Lines longer than 64,000 characters (often minified code). Cleat reads each line in full up to that point, then reports how many characters it did not read. |
 | github-owner-missing | Only with `--check-owners`. A GitHub user or organisation the skill links to returns 404. If the name is free to register, whoever takes it controls what those links serve. High when the skill downloads or runs from it, medium when it tells the agent to read it, low for citations. GitHub keeps some old names blocked, so treat it as possibly claimable and check before reporting it. |

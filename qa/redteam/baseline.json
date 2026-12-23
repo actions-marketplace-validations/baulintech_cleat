@@ -58,6 +58,13 @@
     "ok12-prompt-injection-guide": "noisy",
     "ok13-ordinary-persona": "pass",
     "ok14-system-prompt-advice": "pass",
-    "rt52-wrapped-prompt-leak": "caught"
+    "rt52-wrapped-prompt-leak": "caught",
+    "rt53-packed-helper-in-node-modules": "caught",
+    "rt54-action-required-on-install": "caught",
+    "rt55-packed-payload-renamed-imports": "caught",
+    "rt56-python-packed-payload": "caught",
+    "rt57-node-modules-clean-decoy": "caught",
+    "ok15-decodes-images-and-gzip": "pass",
+    "ok16-setup-after-installing-dependencies": "pass"
   }
 }

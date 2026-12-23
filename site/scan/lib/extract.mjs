@@ -8,6 +8,7 @@ import { join, relative, sep } from 'node:path';
 import net from 'node:net';
 import { sha256, lineIndex, logicalLine, excerpt, maxSeverity, bump, rank, CONTINUES } from './util.mjs';
 import { powershellDownloadChains } from './download-chain.mjs';
+import { hiddenCodeFindings } from './hidden-code.mjs';
 import { scanContent, RULES, LINE_BUDGET, isExampleCommand } from './flags.mjs';
 
 const SKIP_DIRS = new Set(['.git', '.cleat']);
@@ -951,6 +952,8 @@ export function buildInventory(files) {
       findings.push({ id: 'bundled-binary', severity: 'medium', file: b.path, why: `A bundled ${what}. Skills rarely need one, and Cleat cannot see what it does. Check where it came from before installing.` });
     }
   }
+
+  findings.push(...hiddenCodeFindings(files));
 
   for (const file of files) {
     if (binaryPaths.has(file.path)) continue;
