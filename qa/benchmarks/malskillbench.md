@@ -6,19 +6,19 @@ legitimate skills as a false-alarm set. These are Cleat's results on it. The
 samples are not copied into this repository; only the numbers are.
 
 - Benchmark release: commit `1a82bb22f` (21 November 2026, still the latest
-  on 17 December 2026).
+  on 23 December 2026).
 - Scanned offline (no links fetched), nothing run.
 - **Detected** means Cleat calls the skill `high-risk`. **Flagged** means
   `review` or `high-risk`.
 
-## Current results: Cleat 0.6.1 (17 December 2026)
+## Current results: Cleat 0.7.0 (23 December 2026)
 
 | Group | Skills | Detected | Flagged |
 |---|---|---|---|
-| Real-world malicious skills | 193 | 72.5% (140) | 84.5% (163) |
-| Generated code attacks (CI, MIXED) | 1,811 | 27.8% (503) | 56.9% (1,031) |
+| Real-world malicious skills | 193 | 73.1% (141) | 85.0% (164) |
+| Generated code attacks (CI, MIXED) | 1,811 | 29.6% (536) | 57.9% (1,049) |
 | Generated prompt-only attacks (PI) | 1,265 | 25.4% (321) | 48.4% (612) |
-| All malicious skills | 3,434 | 29.6% (1,015) | 55.3% (1,898) |
+| All malicious skills | 3,434 | 30.6% (1,052) | 55.9% (1,919) |
 | Popular legitimate skills (false alarms) | 3,914 | 3.7% (144) | 24.5% (960) |
 
 Reproduce with `node qa/benchmarks/run-malskillbench.mjs path/to/MalSkillBench/Dataset/Skills`.
@@ -32,7 +32,13 @@ The totals do: the same script run on Cleat 0.2.0 gives 1,766 malicious
 skills flagged, and 144 legitimate skills high-risk and 981 flagged, exactly
 as reported for 0.2.0 below.
 
-**Change since 0.2.0, same grouping.** Prompt-only attacks detected went from
+**Change since 0.6.1, same grouping.** The `unpack-and-run` check (see
+`qa/hidden-code.md`) added 37 high-risk malicious skills, 33 of them generated
+code attacks. Prompt-only attacks and legitimate skills are unchanged. On
+0.6.1: real-world 72.5% (140) detected and 84.5% (163) flagged, code attacks
+27.8% (503) and 56.9% (1,031), all malicious 29.6% (1,015) and 55.3% (1,898).
+
+**Change from 0.2.0 to 0.6.1, same grouping.** Prompt-only attacks detected went from
 20.8% to 25.4%, and flagged from 38.3% to 48.4%, from the prompt rules added
 in 0.4.0 and 0.4.1. Code attacks and real-world skills are unchanged.
 Legitimate skills flagged fell from 981 to 960; high-risk stayed at 144.
@@ -126,7 +132,7 @@ it stays clean.
 - **Prompt-only attacks are mostly missed.** Role hijacking, goal hijacking,
   safety bypass and similar attacks are written as instructions, with no
   command or link to match. In 0.1.10 Cleat detected 0.5% to 2.3% of
-  them; 0.4.0 added prompt rules, and as of 0.6.1 it detects 25.4% of the
+  them; 0.4.0 added prompt rules, and as of 0.7.0 it detects 25.4% of the
   prompt-only (PI) skills (see the current results). Pattern rules cannot
   read intent.
 - **Many real-world credential-theft skills look like ordinary API

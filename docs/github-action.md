@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: baulintech/cleat@v0.6.1
+      - uses: baulintech/cleat@v0.7.0
         with:
           path: .claude/skills
 ```
@@ -37,7 +37,7 @@ the content of every file, not by its name, so a changed copy is checked like
 any other skill.
 
 Pin actions you did not write. For a security check this matters more, not
-less: replace `@v0.6.1` with the full commit SHA of that release, so the code
+less: replace `@v0.7.0` with the full commit SHA of that release, so the code
 that checks your skills cannot change under you.
 
 ## Notice when a reviewed skill changes
@@ -71,7 +71,7 @@ that changed upstream while the skill itself stayed the same.
        runs-on: ubuntu-latest
        steps:
          - uses: actions/checkout@v4
-         - uses: baulintech/cleat@v0.6.1
+         - uses: baulintech/cleat@v0.7.0
            with:
              path: .claude/skills
              command: verify
@@ -118,7 +118,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: baulintech/cleat@v0.6.1
+      - uses: baulintech/cleat@v0.7.0
         id: cleat
         with:
           path: .claude/skills
@@ -169,7 +169,7 @@ GitHub Code Security.
 To keep the full report:
 
 ```yaml
-      - uses: baulintech/cleat@v0.6.1
+      - uses: baulintech/cleat@v0.7.0
         id: cleat
         with:
           path: .claude/skills

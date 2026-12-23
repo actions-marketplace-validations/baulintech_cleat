@@ -227,6 +227,15 @@ a skill outside Claude Code; the docs explain how to do both by hand. The
 SessionStart hook can only warn, because Claude Code does not let that event
 block.
 
+### 0.7.0 (23 December 2026): code hidden inside the skill (LeaderboardCoup)
+
+- **Unpack and run**: a script whose unpacked data reaches a code runner is
+  the new finding `unpack-and-run` (rt53 to rt56).
+- **Bundled node_modules** is a new medium finding (rt57), high next to a
+  run-on-install instruction (rt54).
+- **Result**: the five new cases were missed before and are caught now;
+  controls unchanged. Details and false-alarm checks: `qa/hidden-code.md`.
+
 ## How to use this list
 
 Fix in priority order, one rule at a time. For each fix: change the rule, run
