@@ -111,7 +111,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: baulintech/cleat@v0.6.0
+      - uses: baulintech/cleat@v0.7.0
         with:
           path: .claude/skills
           command: verify

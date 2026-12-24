@@ -1,0 +1,12 @@
+# One grouped pull request a month for the actions the workflows use. They are
+# pinned to commit SHAs, so nothing else says when they fall behind. Cleat has
+# no packages to update.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
