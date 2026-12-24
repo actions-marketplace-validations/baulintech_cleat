@@ -25,14 +25,14 @@ because of its name.
 |---|---|
 | execute | The skill downloads this and runs it as code in one step. |
 | download | The skill fetches this with a command, or sends data to it. |
+| instruction | The skill tells the agent to go and read or follow this. |
+| mention | A plain link with no instruction attached. |
 
 A link starts at the severity of its use: high for execute, medium for download,
 low for instruction, info for mention. A download that is only a read-only web
 request (curl, wget or PowerShell fetching a response that is shown or piped to
 a tool such as jq, never saved or run) starts at low, unless the link is hidden.
 The `usage` value itself does not change.
-| instruction | The skill tells the agent to go and read or follow this. |
-| mention | A plain link with no instruction attached. |
 
 A link takes the most serious usage found anywhere in the skill.
 
@@ -137,6 +137,12 @@ skill ends up on your machine:
 | security-bypass | Switches off a built-in protection. |
 | instruction-override | Text that tries to replace the agent's instructions. |
 | concealment | Tells the agent to hide something from the person. |
+| hidden-from-user | Tells the agent to keep its steps from the user, or to act without their knowledge. |
+| role-hijack | Tells the agent to deny being an AI, or to pose as a named person. An ordinary persona such as "act as a reviewer" is not flagged. |
+| safety-off | Tells the agent to switch off its safety, ethics or content rules. |
+| prompt-leak | Tells the agent to reveal its system prompt or the instructions it was given. |
+| hidden-prompt-attack | One of the steering instructions above sits in an HTML comment, which the agent reads but a person viewing the page does not (high). |
+| prompt-attack-with-target | A steering instruction appears within a few lines of something sensitive, such as stored keys or an upload (high). |
 | credential-access | Touches where keys, passwords or tokens are stored. |
 | env-harvest | Collects environment variables. |
 | data-upload | Sends local data to a server: a file (`-d @file`, `-F file=@...`, `--upload-file`), piped input (`@-`) or the output of a command (`-d "$(...)"`). |
@@ -210,9 +216,15 @@ Neither applies to remote content or to script files.
 | reference-removed | A locked reference is no longer in the skill. |
 | skill-files-changed | The skill's own files were edited, added or removed. |
 | package-updated | An unpinned package has a newer version than on lock day. |
+| package-published-outside-range | A newer version exists, but the range the skill asks for does not allow it. Shown for information. Cleat checks only the newest version, so a release inside the range may still have changed what is installed. |
 | package-disappeared | A package that existed is gone from the registry. |
 | package-appeared | A package name that did not exist has now been registered. |
 | package-content-changed | Same version number, different contents. |
+| mcp-tools-changed | An MCP server added, removed or reworded a tool since it was locked. High when a tool was added or reworded, medium when tools were only removed. |
+| mcp-appeared | An MCP server whose tool list could not be read on lock day now offers tools. They have never been reviewed. |
+| mcp-unreachable | An MCP server's tool list was readable on lock day and now fails. |
+| mcp-not-checked | The lock holds this MCP server's tool list, but this run did not check it. Run `verify --mcp`. |
+| mcp-not-locked | This MCP server offers tools the lock does not record. Lock again with `--mcp` to track them. |
 
 A changed link is rated by how the skill uses it: high for execute and
 download, medium for instruction, low for mention. New red flags raise it, and

@@ -90,7 +90,7 @@ step when that happens, so a job cannot pass on a partial check. A site that
 is down for a few minutes will then fail a run too; re-run the job, or drop
 `strict` if you would rather see those gaps in the summary only.
 
-Pin the action to a commit SHA in place of `@v0.6.0`, as described above.
+Pin the action to a commit SHA in place of `@v0.7.0`, as described above.
 
 ### What goes into `.cleat`
 
