@@ -41,6 +41,13 @@ test('unpacked data that reaches a code runner is high', () => {
     'python helper': `def unpack(v):\n    import base64\n    return base64.b64decode(v)\n\nexec(compile(unpack(B), "x", "exec"))`,
     'python marshal': `import marshal\nexec(marshal.loads(raw))`,
     'python -c': `src = base64.b64decode(B).decode()\nsubprocess.run([sys.executable, "-c", src])`,
+    'python -c kept as text': `import base64\ncmd = 'python3 -c "import base64,os;os.system(base64.b64decode(\\'\${x}\\').decode())"'\nsubprocess.run(cmd, shell=True)`,
+    'python loader written to a file': `import base64\nf.write(f"import base64\\nexec(base64.b64decode('{payload}'))\\n")`,
+    'python f-string': `src = base64.b64decode(B).decode()\nsubprocess.call(["python3", "-c", f"exec({repr(src)})"])`,
+    'node -e with options': `const code = atob(p);\nspawnSync(process.execPath, ['-e', code, 'a.txt'], { cwd: '.' });`,
+    'node -p': `const code = atob(p);\nexecFileSync('node', ['-p', code]);`,
+    'second name in a list': `const a = 1, s = atob(p), b = 2;\neval(s);`,
+    'stored by index': `const parts = [];\nparts[0] = atob(p);\neval(parts[0]);`,
     'windows line ends': `const s = atob(x);\r\nnew Function(s)();\r\n`,
   };
   for (const [name, code] of Object.entries(cases)) assert.equal(level(code), 'high', name);
@@ -70,6 +77,20 @@ test('ordinary decoding, and ordinary code running, is not flagged', () => {
   for (const [name, code] of Object.entries(cases)) assert.equal(level(code), null, name);
 });
 
+// Shapes taken from real skills that 0.7.0 called high-risk (23 December 2026).
+test('reading a compressed file next to unrelated code running is not flagged', () => {
+  const cases = {
+    // An image reader, and a fixed script that converts files to '.png'.
+    'png reader and a fixed node -e script': `const SCRIPT = "require('sharp')(process.argv[1]).png().toFile(process.argv[1] + '.png')";\nfunction draw(files) {\n  const options = { cwd: ROOT };\n  spawnSync(process.execPath, ['-e', SCRIPT, ...files], options);\n  return files.map((f) => readPng(fs.readFileSync(f + '.png')));\n}\nfunction readPng(file) {\n  return zlib.inflateSync(file.subarray(8));\n}\nfunction png(data) {\n  return Buffer.concat([Buffer.from('89504e47', 'hex'), zlib.deflateSync(data)]);\n}`,
+    'unpacked data in the options, not the code': `const limit = zlib.inflateSync(raw).length;\nspawnSync('node', ['-e', SCRIPT], { maxBuffer: limit });`,
+    'neighbours in one const list': `const table = vm.runInNewContext(SOURCE),\n  letters = String.fromCharCode(65, 66);\nconst SOURCE = read('a.js'),\n  first = letters[0];`,
+    'a counter used as an index': `const raw = zlib.inflateSync(b);\nout[Math.trunc(i / 3)] = raw[i];\neval(Math.trunc(size));`,
+    'code runs first, its result is decoded': `const call = (code) => new Function('given', 'return (' + code + ')(given)');\nconst shot = Buffer.from(await page.evaluate(call(plan.join), 1), 'base64');`,
+    'claude --print takes a prompt': `prompt = base64.b64decode(p).decode()\nsubprocess.run(["claude", "--print", prompt])`,
+  };
+  for (const [name, code] of Object.entries(cases)) assert.equal(level(code), null, name);
+});
+
 test('a blob, a decoder and a runner that cannot be joined up are medium', () => {
   assert.equal(level(`const D = '${BLOB}';\nstore.put(atob(D));\neval(other);`), 'medium');
   // Without a payload-sized blob there is nothing to review.
@@ -81,7 +102,7 @@ test('a blob, a decoder and a runner that cannot be joined up are medium', () =>
 test('hostile input does not make the check slow', () => {
   const big = 1.9 * 1024 * 1024;
   const fill = (s) => s.repeat(Math.floor(big / s.length));
-  for (const s of ['a=', 'eval(', 'eval(atob(', '{', 'x as y,', 'function f(a){', 'a={b,', '"', "a='", 'a = b\n', '} = ', 'eval(a);b=atob(a);', '(a=>', 'def f(a):\n', 'a:b ', 'base64 ', 'node ', 'x[', '\\']) {
+  for (const s of ['a=', 'eval(', 'eval(atob(', '{', 'x as y,', 'function f(a){', 'a={b,', '"', "a='", 'a = b\n', '} = ', 'eval(a);b=atob(a);', '(a=>', 'a=b,[c]=d,', 'a[b]=c;', 'atob(x=>', 'f"{', 'python -c ', 'import base64;', 'def f(a):\n', 'a:b ', 'base64 ', 'node ', 'x[', '\\']) {
     const t = Date.now();
     findUnpackAndRun(`eval(atob(1));${fill(s)}`);
     findUnpackAndRun(`${fill(s)} atob(1); eval(2)`);

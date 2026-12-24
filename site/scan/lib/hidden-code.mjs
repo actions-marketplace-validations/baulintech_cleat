@@ -37,7 +37,14 @@ const METHOD_TOO = /^(?:eval|exec|Function)$/;
 const RUN_OBJECT = /(?:^|[^\w$.])(?:globalThis|window|self|global|__builtins__|builtins|child_process|cp)\s*\??\.\s*$/;
 // Programs started with code on their command line.
 const STARTER = /^(?:spawn|spawnSync|execFile|execFileSync|run|call|Popen|check_output|check_call)$/;
-const INLINE_CODE = /["'](?:-c|-e|--eval|-p|--print|-Command|-EncodedCommand)["']|\bshell\s*[:=]\s*[Tt]rue\b/g;
+// (-p and --print run code only for node: claude --print takes a prompt.)
+const INLINE_CODE = /["'](?:-c|-e|--eval|-Command|-EncodedCommand)["']|\b(?:node|bun|execPath)["']?\s*,\s*\[?\s*["'](?:-p|--print)["']|\bshell\s*[:=]\s*[Tt]rue\b/g;
+
+// A whole program that unpacks something and runs it, kept as text on one line:
+// 'python3 -c "import os;os.system(base64.b64decode(x))"', or a loader the
+// script writes to disk: "import base64\nexec(base64.b64decode(x))".
+const ONE_LINER = /\b(?:(?:python[\d.]*|node|bun|deno\s+eval)\s+(?:-c|-e|--eval)\b|import\s+base64\s*(?:;|\\n))/g;
+const RUNS_UNPACKED = /(?:\b|\\n)(?:exec|eval|system|popen|Function|runInThisContext)\s*\(\s*(?:[\w.]+\s*\(\s*){0,3}(?:[\w.]+\.)?(?:b(?:16|32|64|85)decode|urlsafe_b64decode|decompress|unhexlify|fromhex|atob|Buffer\.from)\s*\(/;
 
 const KEYWORD = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'typeof', 'await', 'new', 'else', 'do', 'in', 'of', 'not', 'and', 'or', 'lambda', 'with', 'elif', 'const', 'let', 'var', 'function', 'def', 'async', 'class', 'import', 'from', 'as', 'this', 'self', 'null', 'None', 'true', 'false', 'True', 'False', 'undefined']);
 
@@ -53,20 +60,25 @@ const looksEncoded = (s) => /[a-z]/.test(s) && /[A-Z]/.test(s) && /[0-9]/.test(s
 
 // Matching brackets and quoted stretches, in one pass. A quote ends at the end
 // of its line, so a stray one (in a regular expression) costs one line at most.
+// Quoted text is marked 1, and 2 where it is really code: the {x} in f"run {x}".
 function structure(text) {
   const n = text.length;
   const close = new Int32Array(n).fill(-1);
   const quoted = new Uint8Array(n);
   const stack = [];
   let quote = 0;
+  let slots = false; // in a Python f-string
+  let depth = 0;
   for (let i = 0; i < n; i++) {
     const c = text.charCodeAt(i);
     if (quote) {
-      quoted[i] = 1;
+      if (slots && c === 125 && depth) depth--;
+      quoted[i] = depth ? 2 : 1;
+      if (slots && c === 123) { if (!depth && text.charCodeAt(i + 1) === 123) quoted[++i] = 1; else depth++; }
       if (c === 92) { i++; if (i < n && text.charCodeAt(i) !== 10) quoted[i] = 1; else quote = 0; } else if (c === quote || c === 10) quote = 0;
       continue;
     }
-    if (c === 34 || c === 39) { quote = c; quoted[i] = 1; } else if (c === 40 || c === 91 || c === 123) stack.push(i);
+    if (c === 34 || c === 39) { quote = c; quoted[i] = 1; depth = 0; slots = /(?:^|[^\w$])(?:[fF][rR]?|[rR][fF])$/.test(text.slice(Math.max(0, i - 3), i)); } else if (c === 40 || c === 91 || c === 123) stack.push(i);
     else if (c === 41 || c === 93 || c === 125) {
       const want = c === 41 ? 40 : c === 93 ? 91 : 123;
       // Drop openers left unmatched inside this pair.
@@ -117,7 +129,8 @@ export function findUnpackAndRun(source) {
   const first = (offset) => { let lo = 0, hi = names.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (names[mid].at < offset) lo = mid + 1; else hi = mid; } return lo; };
 
   const starts = (re) => [...text.matchAll(re)].map((m) => m.index);
-  const within = (list, a, b) => { let lo = 0, hi = list.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (list[mid] < a) lo = mid + 1; else hi = mid; } return lo < list.length && list[lo] < b; };
+  const firstFrom = (list, a) => { let lo = 0, hi = list.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (list[mid] < a) lo = mid + 1; else hi = mid; } return lo; };
+  const within = (list, a, b) => list[firstFrom(list, a)] < b;
   const encodings = starts(/["'`](?:base64(?:url)?|hex)["'`]/g);
   const inlineCode = starts(INLINE_CODE);
 
@@ -193,6 +206,22 @@ export function findUnpackAndRun(source) {
     return STARTER.test(n.name) && within(inlineCode, n.open, endOf(n.open));
   };
 
+  // The part of a call that can hold the code it runs. In
+  // spawn('node', ['-e', code, file], options) that is the list the -e is in,
+  // not the options. With shell: true it can be anywhere in the call.
+  const codePart = (n) => {
+    const end = endOf(n.open);
+    if (!STARTER.test(n.name) || known(aliasRun, n)) return [n.open, end];
+    const flags = inlineCode.slice(firstFrom(inlineCode, n.open), firstFrom(inlineCode, end));
+    if (!flags.length || flags.some((at) => !/["']/.test(text[at]))) return [n.open, end];
+    for (let i = n.open + 1; i < flags[0]; i++) {
+      if (quoted[i] || close[i] < 0) continue;
+      if (text[i] === '[' && close[i] > flags[0]) return [flags[0], close[i]];
+      if (close[i] < flags[0]) i = close[i];
+    }
+    return [flags[0], end];
+  };
+
   const decoders = names.filter(isDecoder);
   // A module address that holds its own code: import('data:text/javascript;base64,...').
   const dataModules = starts(/data:(?:text|application)\/(?:javascript|ecmascript)/g);
@@ -202,12 +231,21 @@ export function findUnpackAndRun(source) {
   // Assignments and named functions: the name, and the stretch it stands for.
   const values = [];
   const nextStop = new Int32Array(text.length + 1).fill(text.length);
-  for (let i = text.length - 1; i >= 0; i--) nextStop[i] = !quoted[i] && '()[]{};\n'.includes(text[i]) ? i : nextStop[i + 1];
+  for (let i = text.length - 1; i >= 0; i--) nextStop[i] = !quoted[i] && '()[]{};,\n'.includes(text[i]) ? i : nextStop[i + 1];
+  // In "a = x, b = y" the second name starts a value of its own.
+  const nextDeclares = (comma) => {
+    const m = /^[\s]*(?:[A-Za-z_$][\w$]*\s*=(?![=>])|([[{]))/.exec(text.slice(comma + 1, comma + 120));
+    if (!m) return false;
+    if (!m[1]) return true;
+    const shut = close[comma + m[0].length];
+    return shut >= 0 && /^\s*=(?![=>])/.test(text.slice(shut + 1, shut + 20));
+  };
   const statementEnd = (from) => {
     let i = nextStop[from];
     for (let steps = 0; i < text.length && i - from < BODY_MAX && steps < 500; i = nextStop[i + 1], steps++) {
       const c = text[i];
       if (c === '(' || c === '[' || c === '{') { if (close[i] < 0) return i; i = close[i]; continue; }
+      if (c === ',') { if (nextDeclares(i)) return i; continue; }
       if (c === ';' || c === ')' || c === ']' || c === '}') return i;
       if (c === '\n' && !'=(+,&|?:>{['.includes(lastCodeChar(text, i) || ';') && !'.?:+&|'.includes(nextCodeChar(text, i) || ';')) return i;
     }
@@ -220,11 +258,13 @@ export function findUnpackAndRun(source) {
     if (to - from >= BODY_MAX) continue;
     let targets = [m[1]];
     if (m[1] === '}' || m[1] === ']') {
-      // const { a, b: c } = value
-      const before = text.slice(Math.max(0, m.index - 500), m.index);
-      const back = before.lastIndexOf(m[1] === '}' ? '{' : '[');
-      if (back < 0) continue;
-      targets = before.slice(back).match(/[A-Za-z_$][\w$]*/g)?.slice(0, 40) || [];
+      let open = m.index - 1;
+      while (open >= 0 && m.index - open < 500 && close[open] !== m.index) open--;
+      if (close[open] !== m.index) continue;
+      // rows[i + 1] = value gives the value to rows, not to i;
+      // const { a, b: c } = value gives it to every name inside.
+      const owner = m[1] === ']' && /([A-Za-z_$][\w$]*|[)\]])\s*$/.exec(text.slice(Math.max(0, open - 100), open))?.[1];
+      targets = owner && !KEYWORD.has(owner) ? [owner] : text.slice(open, m.index).match(/[A-Za-z_$][\w$]*/g)?.slice(0, 40) || [];
     }
     values.push({ targets, at: m.index, from, to });
   }
@@ -283,11 +323,26 @@ export function findUnpackAndRun(source) {
     }
   }
 
+  const lineOf = (offset) => { let line = 1; for (let i = text.indexOf('\n'); i >= 0 && i < offset; i = text.indexOf('\n', i + 1)) line++; return line; };
+  const report = (severity, at) => {
+    const line = lineOf(at);
+    const from = Math.max(text.lastIndexOf('\n', at) + 1, at - 60);
+    const end = text.indexOf('\n', at);
+    return { severity, line, excerpt: excerpt(text.slice(from, Math.min(end < 0 ? text.length : end, from + 200))) };
+  };
+
+  for (const at of starts(ONE_LINER)) {
+    const line = text.slice(at, at + 400);
+    if (RUNS_UNPACKED.test(line.slice(0, line.search(/\n|$/)))) return report('high', at);
+  }
+
   // Follow unpacked data from name to name until nothing new turns up.
+  // A quoted word is text, not a variable: '.png' is not the function png. A
+  // decoder's name still counts there, as in exec("exec(b64decode(x))").
   let sums;
   const count = () => {
     sums = new Int32Array(names.length + 1);
-    names.forEach((n, i) => { sums[i + 1] = sums[i] + (decoderSet.has(n) || known(taint, n) ? 1 : 0); });
+    names.forEach((n, i) => { sums[i + 1] = sums[i] + (decoderSet.has(n) || (quoted[n.at] !== 1 && known(taint, n)) ? 1 : 0); });
   };
   const carries = (a, b) => sums[first(b)] - sums[first(a)] > 0;
   for (let pass = 0; pass < PASSES; pass++) {
@@ -298,20 +353,19 @@ export function findUnpackAndRun(source) {
   }
   count();
 
-  const lineOf = (offset) => { let line = 1; for (let i = text.indexOf('\n'); i >= 0 && i < offset; i = text.indexOf('\n', i + 1)) line++; return line; };
-  const report = (severity, at) => {
-    const line = lineOf(at);
-    const from = Math.max(text.lastIndexOf('\n', at) + 1, at - 60);
-    const end = text.indexOf('\n', at);
-    return { severity, line, excerpt: excerpt(text.slice(from, Math.min(end < 0 ? text.length : end, from + 200))) };
-  };
-
   // Running code from inside a decoder's callback: inflateRaw(data, (e, out) => eval(out)).
+  // Without a callback the order is the other way round: in atob(eval(x)) the
+  // code runs first and what it returns is unpacked.
+  const functions = starts(/=>|\bfunction\b|\blambda\b/g).filter((at) => !quoted[at]);
   let reach = -1;
-  const callbackEnds = new Map();
+  let next = 0;
+  const inCallback = new Set();
   for (const n of names) {
-    if (decoderSet.has(n) && n.open >= 0) reach = Math.max(reach, Math.min(endOf(n.open), n.open + BODY_MAX));
-    if (n.at < reach) callbackEnds.set(n, reach);
+    if (n.at < reach) inCallback.add(n);
+    if (!decoderSet.has(n) || n.open < 0) continue;
+    const end = Math.min(endOf(n.open), n.open + BODY_MAX);
+    while (next < functions.length && functions[next] < n.open) next++;
+    if (functions[next] < end) reach = Math.max(reach, end);
   }
 
   let unlinked = null;
@@ -320,7 +374,7 @@ export function findUnpackAndRun(source) {
     const end = endOf(n.open);
     const dynamicImport = n.name === 'import';
     // import(x) loads a module by name; only a data: address carries code.
-    const hit = dynamicImport ? within(dataModules, n.open, end) : carries(n.open, end) || callbackEnds.has(n);
+    const hit = dynamicImport ? within(dataModules, n.open, end) : carries(...codePart(n)) || inCallback.has(n);
     // Inside a quoted string it is text about code, or code for later.
     if (hit && !quoted[n.at]) return report('high', n.at);
     // Function('return this') runs a fixed, readable string.
