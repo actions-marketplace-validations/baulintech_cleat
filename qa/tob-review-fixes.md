@@ -132,3 +132,18 @@ run or download links that became mentions are the teaching examples above.
   follow-ups.
 - The GitHub Action has no `check-owners` input yet.
 - MSR study pin (0.1.9) untouched. No version bump or release.
+
+## Later fix, 24 December 2026: warnings with an escaped pipe
+
+`pipe-to-shell` skips a bare `curl | sh` in prose, because nothing is being
+downloaded. It missed the same words with the pipe escaped (`curl \| sh`), so
+a skill saying never to do this was high-risk. Escaped pipes are now skipped
+too. A command with a URL is still flagged, escaped or not.
+
+| Check | 0.7.0 | After |
+|---|---|---|
+| Unity's `new-unity-project` | high-risk | review, for another reason |
+| MalSkillBench 1a82bb2, popular legitimate (3,914) | 144 high-risk | 143 (`pincer` now has no red flags) |
+| MalSkillBench, malicious (3,434) | 1,052 high-risk | Identical, skill by skill |
+| 1,487 skills from 10 public repositories | 17 high-risk | Identical, skill by skill |
+| Red-team | 43 of 49 caught | Identical, case by case |
