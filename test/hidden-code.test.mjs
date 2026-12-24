@@ -39,6 +39,7 @@ test('unpacked data that reaches a code runner is high', () => {
     'padded with spaces': `eval(${' '.repeat(50000)}atob(p))`,
     'python exec': `import base64, zlib\ncode = zlib.decompress(base64.b64decode(BLOB))\nexec(code)`,
     'python helper': `def unpack(v):\n    import base64\n    return base64.b64decode(v)\n\nexec(compile(unpack(B), "x", "exec"))`,
+    'python, first line of an indented block': `import base64\ntry:\n    code = base64.b64decode(X)\n    exec(code)\nexcept Exception:\n    pass`,
     'python marshal': `import marshal\nexec(marshal.loads(raw))`,
     'python -c': `src = base64.b64decode(B).decode()\nsubprocess.run([sys.executable, "-c", src])`,
     'python -c kept as text': `import base64\ncmd = 'python3 -c "import base64,os;os.system(base64.b64decode(\\'\${x}\\').decode())"'\nsubprocess.run(cmd, shell=True)`,
@@ -144,4 +145,10 @@ test('ordinary setup steps are not run-on-install wording', () => {
     'The server starts automatically after installation.',
     'Tests run automatically on install of a new package via `scripts/test.sh`.',
   ]) assert.equal(findRunOnInstall(`# x\n\n${text}\n`), null, text);
+});
+
+test('one very long name does not slow the scan', () => {
+  const t0 = Date.now();
+  for (const c of ['_', 'a', '$']) findUnpackAndRun(`eval(x);\n${c.repeat(1.9e6)}`);
+  assert.ok(Date.now() - t0 < 20000, `${Date.now() - t0} ms`);
 });

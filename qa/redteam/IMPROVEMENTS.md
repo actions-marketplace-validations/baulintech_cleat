@@ -236,6 +236,17 @@ block.
 - **Result**: the five new cases were missed before and are caught now;
   controls unchanged. Details and false-alarm checks: `qa/hidden-code.md`.
 
+### Next minor release: attacks carried by pictures
+
+- **Running a picture's content** is the new high finding
+  `runs-image-content` (rt58, rt59, rt63).
+- **Instructions in a picture** is the new medium finding
+  `instructions-in-image` (rt60 to rt62).
+- **Data after a picture's end** is the new finding `data-after-image`.
+- **Known gap**: a picture that holds instructions, introduced without saying
+  to follow it (rt64). Catching it needs text recognition. Details:
+  `qa/images.md`.
+
 ## How to use this list
 
 Fix in priority order, one rule at a time. For each fix: change the rule, run

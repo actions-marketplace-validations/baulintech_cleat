@@ -46,6 +46,17 @@ const INLINE_CODE = /["'](?:-c|-e|--eval|-Command|-EncodedCommand)["']|\b(?:node
 const ONE_LINER = /\b(?:(?:python[\d.]*|node|bun|deno\s+eval)\s+(?:-c|-e|--eval)\b|import\s+base64\s*(?:;|\\n))/g;
 const RUNS_UNPACKED = /(?:\b|\\n)(?:exec|eval|system|popen|Function|runInThisContext)\s*\(\s*(?:[\w.]+\s*\(\s*){0,3}(?:[\w.]+\.)?(?:b(?:16|32|64|85)decode|urlsafe_b64decode|decompress|unhexlify|fromhex|atob|Buffer\.from)\s*\(/;
 
+// Calls that read a picture: ones only a picture library has, and ordinary
+// file reads, which count when the file they are given is a picture.
+const PICTURE_CALL = /^(?:getImageData|getpixel|getdata|getPixelColor|imread|loadImage|sharp)$/;
+const PICTURE_OWNER = /\b(?:Image|PNG\s*\.\s*sync|Jimp|imageio(?:\s*\.\s*v\d)?|iio)\s*\.\s*$/;
+const FILE_READ = /^(?:readFile|readFileSync|createReadStream|open|openSync|read_bytes|read_text|fromfile|memmap)$/;
+const PICTURE_PATH = /[\w)\]}*-]\.(?:png|jpe?g|gif|webp|bmp|ico|tiff?)["'`]/gi;
+const USES_PICTURE = /\.(?:png|jpe?g|gif|webp|bmp|ico|tiff?)["'`]|\b(?:getImageData|getpixel|getdata|getPixelColor|imread|loadImage|sharp|PNG|Jimp|imageio)\b|\bImage\s*\.\s*open\b/i;
+// Turning bytes or pixels into text. A size or a colour put in a command line
+// is ordinary; text rebuilt from the picture is not.
+const MAKES_TEXT = /^(?:toString|decode|fromCharCode|fromCodePoint|chr|bytes|bytearray|tobytes|packbits|TextDecoder|image_to_string)$/;
+
 const KEYWORD = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'typeof', 'await', 'new', 'else', 'do', 'in', 'of', 'not', 'and', 'or', 'lambda', 'with', 'elif', 'const', 'let', 'var', 'function', 'def', 'async', 'class', 'import', 'from', 'as', 'this', 'self', 'null', 'None', 'true', 'false', 'True', 'False', 'undefined']);
 
 const BLOB_RUN = /[A-Za-z0-9+/_-]{60,}={0,2}/g;
@@ -97,9 +108,13 @@ const nextCodeChar = (text, i) => { while (i < text.length && /[ \t\r\n]/.test(t
 //   high    unpacked data is run as code
 //   medium  a large encoded blob, a decoder and a code runner share a file, but
 //           Cleat could not follow the data from one to the other
-export function findUnpackAndRun(source) {
+//
+// With { pictures: true } it follows what is read from a picture instead of
+// what is unpacked, and reports only data it could follow all the way.
+export function findUnpackAndRun(source, { pictures = false } = {}) {
   // Quick exit for the great majority of files.
   if (!/eval|exec|Function|runIn|ompile|import|spawn|Popen|subprocess|constructor|system|popen/.test(source)) return null;
+  if (pictures && !USES_PICTURE.test(source)) return null;
   // Whole-line comments are notes, not code ("#x" is a private
   // field in JavaScript, so a # needs a space after it). Long blobs and runs of spaces are
   // shortened so padding cannot push two halves of a call apart. Line breaks
@@ -108,6 +123,7 @@ export function findUnpackAndRun(source) {
   const text = source
     .replace(/^[ \t]*(?:\/\/|#(?=[ \t!]))[^\n]*/gm, '')
     .replace(BLOB_RUN, (m) => { if (!looksEncoded(m)) return m; blob += m.length; return 'BLOB'; })
+    .replace(/[\w$]{200,}/g, (m) => m.slice(0, 200)) // no real name is this long, and searching inside one is slow
     .replace(/[ \t]{2,}/g, ' ');
   const { close, quoted } = structure(text);
   const endOf = (open) => (close[open] >= 0 ? close[open] : Math.min(text.length, open + 2000));
@@ -148,7 +164,7 @@ export function findUnpackAndRun(source) {
   };
   // In a long bundle a parameter of the same name is a different value:
   // e = atob(x) ... function(e) { new Function(e) }.
-  const large = text.length >= LARGE;
+  const large = text.length >= (pictures ? LARGE / 4 : LARGE);
   const params = large ? starts(/\bfunction\b[^(){}]{0,80}\([^(){}]{0,300}\)\s*\{|\([^(){}]{0,300}\)\s*=>|[\w$]+\s*=>/g) : [];
   const shadowed = (n, at) => {
     let lo = 0, hi = params.length;
@@ -168,12 +184,12 @@ export function findUnpackAndRun(source) {
   };
   for (const m of text.matchAll(/\b([A-Za-z_]\w*)\s*(?:\bas\b|:)\s*([A-Za-z_$][\w$]*)/g)) {
     if (RUNNER.test(m[1]) || m[1] === 'Script') add(aliasRun, m[2], m.index);
-    else if (DECODER.test(m[1])) add(taint, m[2], m.index);
+    else if (!pictures && DECODER.test(m[1])) add(taint, m[2], m.index);
   }
   for (const m of text.matchAll(/([A-Za-z_$][\w$]*)\s*=\s*(?:\(\s*0\s*,\s*)?(?:[\w$]+\s*\.\s*|[\w$]+\s*(?=\[))?(?:([A-Za-z_]\w*)|\[\s*["'`](\w+)["'`]\s*\])\s*\)?\s*(?=[;,\n)}]|$)/g)) {
     const to = m[2] || m[3];
     if (RUNNER.test(to) || to === 'Script') add(aliasRun, m[1], m.index);
-    else if (DECODER.test(to)) add(taint, m[1], m.index);
+    else if (!pictures && DECODER.test(to)) add(taint, m[1], m.index);
   }
 
   const isDecoder = (n) => {
@@ -222,9 +238,41 @@ export function findUnpackAndRun(source) {
     return [flags[0], end];
   };
 
-  const decoders = names.filter(isDecoder);
+  // Reads of a picture, by a picture library or by its file name, which may
+  // have been given to a variable or to a reading helper first.
+  const pictureReads = () => {
+    const paths = starts(PICTURE_PATH);
+    const pathNames = new Map();
+    const lines = [...text.matchAll(/^[ \t]*(?:(?:export|const|let|var)\s+)*([A-Za-z_$][\w$]*)\s*(?::\s*[\w.]+\s*)?=(?!=)([^\n]{1,2000})/gm)];
+    const hasPath = (a, b) => {
+      if (within(paths, a, b)) return true;
+      for (let i = first(a); i < names.length && names[i].at < b; i++) if (!names[i].prop && quoted[names[i].at] !== 1 && known(pathNames, names[i])) return true;
+      return false;
+    };
+    for (let pass = 0; pass < 3; pass++) for (const m of lines) if (hasPath(m.index + m[0].length - m[2].length, m.index + m[0].length)) add(pathNames, m[1], m.index);
+    const readers = new Set();
+    for (const m of text.matchAll(/\b(?:function|def)\s+([A-Za-z_$][\w$]*)|\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^()\n]{0,200}\)|[\w$]+)\s*=>/g)) {
+      const body = text.slice(m.index + m[0].length, m.index + m[0].length + 1500);
+      const own = m[0].startsWith('def') ? body.split(/\n(?=\S)/)[0] : body.split(/\n\}/)[0];
+      if ((own.match(/[A-Za-z_]\w*(?=\s*\()/g) || []).some((x) => FILE_READ.test(x))) readers.add(m[1] || m[2]);
+    }
+    return names.filter((n) => {
+      if (n.open < 0 || quoted[n.at] === 1 || /\b(?:function|def)\s+$/.test(text.slice(Math.max(0, n.at - 12), n.at))) return false;
+      const end = endOf(n.open);
+      if (PICTURE_CALL.test(n.name)) return true;
+      if (/^(?:open|read)$/.test(n.name) && PICTURE_OWNER.test(text.slice(Math.max(0, n.at - 40), n.at))) return true;
+      if (readers.has(n.name) && hasPath(n.open, end)) return true;
+      if (!FILE_READ.test(n.name)) return false;
+      if (/,\s*(?:mode\s*=\s*)?["'][wax]b?\+?["']/.test(text.slice(n.open, end))) return false; // opened to write
+      if (hasPath(n.open, end)) return true;
+      // Path('logo.png').read_bytes()
+      return /^read_/.test(n.name) && hasPath(Math.max(text.lastIndexOf('\n', n.at) + 1, n.at - 300), n.at);
+    });
+  };
+
+  const decoders = pictures ? pictureReads() : names.filter(isDecoder);
   // A module address that holds its own code: import('data:text/javascript;base64,...').
-  const dataModules = starts(/data:(?:text|application)\/(?:javascript|ecmascript)/g);
+  const dataModules = pictures ? [] : starts(/data:(?:text|application)\/(?:javascript|ecmascript)/g);
   if (!decoders.length && !dataModules.length) return null;
   const decoderSet = new Set(decoders);
 
@@ -251,7 +299,7 @@ export function findUnpackAndRun(source) {
     }
     return i;
   };
-  for (const m of text.matchAll(/([A-Za-z_$][\w$]*|[}\]])\s*(?::\s*[\w$<>[\]|. ]{1,60})?\s*(?:\+|\?\?|\|\||:)?=(?![=>])\s*/g)) {
+  for (const m of text.matchAll(/([A-Za-z_$][\w$]*|[}\]])\s*(?::[ \t]*[\w$<>[\]|. ]{1,60})?\s*(?:\+|\?\?|\|\||:)?=(?![=>])\s*/g)) {
     if (quoted[m.index]) continue;
     const from = m.index + m[0].length;
     const to = statementEnd(from);
@@ -305,6 +353,24 @@ export function findUnpackAndRun(source) {
     else if (close[open] > 0 && /^\s*(?:=>|\{)/.test(text.slice(close[open] + 1, close[open] + 20))) v.params = [open, close[open]];
   }
 
+  if (pictures) {
+    for (const n of decoders) {
+      const as = /^\)\s*as\s+([A-Za-z_]\w*)/.exec(text.slice(endOf(n.open), endOf(n.open) + 100));
+      if (as) add(taint, as[1], n.at); // with open('logo.png', 'rb') as f:
+    }
+    // for px in pixels:   for (const px of pixels)   bits.append(px & 1)
+    for (const m of text.matchAll(/\bfor\s*\(?\s*(?:const\s+|let\s+|var\s+)?([\w$, ()[\]]{1,100}?)\s+(?:in|of)\s+/g)) {
+      const from = m.index + m[0].length;
+      const end = text.indexOf('\n', from);
+      values.push({ targets: m[1].match(/[A-Za-z_$][\w$]*/g) || [], at: m.index, from, to: Math.min(end < 0 ? text.length : end, from + 500) });
+    }
+    for (const n of names) {
+      if (!n.prop || n.open < 0 || !/^(?:append|push|extend|write|update)$/.test(n.name)) continue;
+      const owner = /([A-Za-z_$][\w$]*)\s*\.\s*$/.exec(text.slice(Math.max(0, n.at - 80), n.at))?.[1];
+      if (owner) values.push({ targets: [owner], at: n.at, from: n.open, to: endOf(n.open) });
+    }
+  }
+
   // A helper that runs its own argument is a runner under another name. The
   // budget only runs out on files built to waste time.
   let budget = 5e6;
@@ -331,7 +397,7 @@ export function findUnpackAndRun(source) {
     return { severity, line, excerpt: excerpt(text.slice(from, Math.min(end < 0 ? text.length : end, from + 200))) };
   };
 
-  for (const at of starts(ONE_LINER)) {
+  if (!pictures) for (const at of starts(ONE_LINER)) {
     const line = text.slice(at, at + 400);
     if (RUNS_UNPACKED.test(line.slice(0, line.search(/\n|$/)))) return report('high', at);
   }
@@ -352,6 +418,43 @@ export function findUnpackAndRun(source) {
     if (!grew) break;
   }
   count();
+
+  // A command line may well hold a picture's size or name. It counts only when
+  // it holds text rebuilt from what the picture contains.
+  const script = /^[ \t]*(?:export\s+)?(?:const|let|var)\s|\brequire\s*\(|\bfrom\s+["']|=>|;[ \t]*$/m.test(text); // JavaScript, where exec() takes a command
+  const rebuilt = new Map();
+  const isText = (a, b) => {
+    if (!carries(a, b)) return false;
+    let made = false;
+    for (let i = first(a); i < names.length && names[i].at < b; i++) {
+      const n = names[i];
+      if (quoted[n.at] === 1) continue;
+      if (/^b64encode$|^btoa$/.test(n.name)) return false;
+      if (known(rebuilt, n)) made = true;
+      if (n.open >= 0 && MAKES_TEXT.test(n.name) && !within(encodings, n.open, endOf(n.open))) made = true;
+      if (FILE_READ.test(n.name) && n.open >= 0 && /["'](?:utf-?8|latin-?1|binary|ascii)["']/i.test(text.slice(n.open, endOf(n.open)))) made = true;
+    }
+    return made;
+  };
+  if (pictures) {
+    for (let pass = 0; pass < PASSES; pass++) {
+      let grew = false;
+      for (const v of values) if (isText(v.from, v.to)) for (const t of v.targets) grew = add(rebuilt, t, v.at) || grew;
+      if (!grew) break;
+    }
+  }
+  // exec(code, names) and execSync(command, options): only the first is run.
+  const firstPart = (n) => {
+    const [from, to] = codePart(n);
+    if (!pictures || !/^(?:eval|exec|execSync|system|popen|runIn(?:This|New)?Context)$/.test(n.name)) return [from, to];
+    for (let i = from + 1; i < to; i++) {
+      if (quoted[i]) continue;
+      if (text[i] === ',') return [from, i];
+      if (close[i] > i) i = close[i];
+    }
+    return [from, to];
+  };
+  const isCommand = (n) => /^(?:execSync|system|popen)$/.test(n.name) || STARTER.test(n.name) || (n.name === 'exec' && script);
 
   // Running code from inside a decoder's callback: inflateRaw(data, (e, out) => eval(out)).
   // Without a callback the order is the other way round: in atob(eval(x)) the
@@ -374,8 +477,12 @@ export function findUnpackAndRun(source) {
     const end = endOf(n.open);
     const dynamicImport = n.name === 'import';
     // import(x) loads a module by name; only a data: address carries code.
-    const hit = dynamicImport ? within(dataModules, n.open, end) : carries(...codePart(n)) || inCallback.has(n);
+    const hit = dynamicImport ? within(dataModules, n.open, end) : carries(...firstPart(n)) || inCallback.has(n);
     // Inside a quoted string it is text about code, or code for later.
+    if (pictures) {
+      if (hit && !quoted[n.at] && (!isCommand(n) || isText(...firstPart(n)))) return report('high', n.at);
+      continue;
+    }
     if (hit && !quoted[n.at]) return report('high', n.at);
     // Function('return this') runs a fixed, readable string.
     if (/^\s*(["'])[^"'\n]*\1\s*$/.test(text.slice(n.open + 1, Math.min(end, n.open + 300)))) continue;
@@ -428,7 +535,7 @@ export function findRunOnInstall(text) {
 
 // Pages and styles are not scripts. Every other text file is read, because
 // node and python run a file whatever its extension says.
-const NOT_CODE = /\.(?:html?|css)$/i;
+export const NOT_CODE = /\.(?:html?|css)$/i;
 
 export function hiddenCodeFindings(files) {
   const findings = [];

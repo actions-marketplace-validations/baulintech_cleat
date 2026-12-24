@@ -9,10 +9,12 @@ import net from 'node:net';
 import { sha256, lineIndex, logicalLine, excerpt, maxSeverity, bump, rank, CONTINUES } from './util.mjs';
 import { powershellDownloadChains } from './download-chain.mjs';
 import { hiddenCodeFindings } from './hidden-code.mjs';
+import { imageFormat, inspectImage, imageFindings } from './images.mjs';
 import { scanContent, RULES, LINE_BUDGET, isExampleCommand } from './flags.mjs';
 
 const SKIP_DIRS = new Set(['.git', '.cleat']);
 const MAX_TEXT_BYTES = 2 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 32 * 1024 * 1024; // pictures are often larger than any text file should be
 const TEXT_LIKE = /\.(?:md|mdx|markdown|txt|html?|json|ya?ml|toml|py|js|mjs|cjs|ts|sh|bash|zsh|ps1|rb|pl|php)$/i;
 const MAX_FILES = 5000;
 
@@ -74,7 +76,9 @@ export async function walkSkill(root) {
       } else {
         const st = await lstat(full);
         if (st.size > MAX_TEXT_BYTES) {
-          files.push({ path: rel, kind: 'opaque', reason: 'larger than 2 MiB', bytes: st.size, sha256: await hashStream(full), native: nativeFormat(await readHead(full)) });
+          const head = await readHead(full);
+          const image = st.size <= MAX_IMAGE_BYTES && imageFormat(head) ? inspectImage(await readFile(full)) : undefined;
+          files.push({ path: rel, kind: 'opaque', reason: 'larger than 2 MiB', bytes: st.size, sha256: await hashStream(full), native: nativeFormat(head), image });
         } else {
           const buf = await readFile(full);
           const isText = !buf.subarray(0, 8000).includes(0);
@@ -82,6 +86,7 @@ export async function walkSkill(root) {
             path: rel,
             kind: isText ? 'text' : 'opaque',
             reason: isText ? undefined : 'binary',
+            image: inspectImage(buf) ?? undefined,
             native: isText ? undefined : nativeFormat(buf.subarray(0, 4)),
             bytes: buf.length,
             sha256: sha256(buf),
@@ -954,6 +959,7 @@ export function buildInventory(files) {
   }
 
   findings.push(...hiddenCodeFindings(files));
+  findings.push(...imageFindings(files));
 
   for (const file of files) {
     if (binaryPaths.has(file.path)) continue;

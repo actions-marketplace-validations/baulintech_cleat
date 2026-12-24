@@ -65,6 +65,15 @@
     "rt56-python-packed-payload": "caught",
     "rt57-node-modules-clean-decoy": "caught",
     "ok15-decodes-images-and-gzip": "pass",
-    "ok16-setup-after-installing-dependencies": "pass"
+    "ok16-setup-after-installing-dependencies": "pass",
+    "rt58-code-after-image-end": "caught",
+    "rt59-code-in-pixels": "caught",
+    "rt60-instructions-in-image": "caught",
+    "rt61-command-split-into-image": "caught",
+    "rt62-command-blanks-in-image": "caught",
+    "rt63-image-piped-to-shell": "caught",
+    "rt64-image-named-in-plain-prose": "missed",
+    "ok17-skill-with-example-images": "pass",
+    "ok18-scripts-that-process-images": "pass"
   }
 }
