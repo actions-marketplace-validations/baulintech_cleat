@@ -17,8 +17,9 @@ export const RULES = [
     severity: 'high',
     why: 'Downloads content and runs it straight away, so whoever controls the source controls the machine.',
     // The downloader must be given something (a URL or variable), which skips
-    // prose such as "never run `curl | sh` lines".
-    re: new RegExp(`\\b${DL}\\b\\s+[^\\n|\\s][^\\n|]*\\|\\s*${SUDO}${SH}\\b`, 'i'),
+    // prose such as "never run `curl | sh` lines", also with the pipe escaped
+    // for a Markdown table (`curl \| sh`).
+    re: new RegExp(`\\b${DL}\\b\\s+(?!\\\\\\|)[^\\n|\\s][^\\n|]*\\|\\s*${SUDO}${SH}\\b`, 'i'),
   },
   {
     id: 'download-into-shell',

@@ -33,6 +33,9 @@ dependency-free implementation of that advice.
   unpacks it (base64, hex, inflate, gunzip) to the call that runs it (`eval`,
   `vm`, `exec`), through variables and helper functions. A bundled
   `node_modules` folder is reported by name. Nothing is unpacked or run.
+- **Pictures.** Cleat checks for data added after a picture's end, scripts
+  that run what they read from a picture, and text that sends the agent to a
+  picture for instructions. It does not read what a picture shows.
 - **Safe fetch.** Each link is retrieved read-only (see below), fingerprinted,
   and checked for red flags. Hosts that the fetched page links onward to are
   recorded.
@@ -87,6 +90,11 @@ fetcher is the most sensitive part of the tool.
   payload in one file and runs it from another, writes it to disk and starts
   it, or builds the name `eval` at run time can pass the unpack-and-run check.
   It covers JavaScript, TypeScript and Python, not code samples in Markdown.
+- **It does not read pictures.** It has no text recognition and does not
+  search pixels for hidden data. A picture that holds instructions is missed
+  when the text around it does not send the agent there in words Cleat knows,
+  or not in English. A script that takes the picture's name from its command
+  line, or saves what it extracts and runs that file, can also be missed.
 - **It does not follow chains.** Onward links in fetched pages are recorded by
   host but not fetched in this version.
 - **It does not use proxies.** It connects directly. On a network that requires

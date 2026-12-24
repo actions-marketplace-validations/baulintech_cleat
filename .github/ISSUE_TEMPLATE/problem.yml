@@ -1,0 +1,37 @@
+name: Something Cleat got wrong
+description: A skill it misread, a false alarm, a risk it missed, or a bug.
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Found a way to attack Cleat itself? Please do not post it here. See the
+        [security policy](https://github.com/baulintech/cleat/security/policy).
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of problem is it?
+      options:
+        - It flagged something harmless
+        - It missed something risky
+        - It crashed or gave a wrong result
+        - The docs are wrong or unclear
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: A link to the skill, or the few lines that matter, helps most. Leave out real keys and passwords.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Cleat's output
+      description: The part of the report that is wrong, if there is one.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Cleat version and where you ran it
+      description: Run `cleat.mjs --version`. For example, 0.8.0, GitHub Action on Ubuntu.

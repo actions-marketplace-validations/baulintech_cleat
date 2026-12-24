@@ -25,14 +25,14 @@ because of its name.
 |---|---|
 | execute | The skill downloads this and runs it as code in one step. |
 | download | The skill fetches this with a command, or sends data to it. |
+| instruction | The skill tells the agent to go and read or follow this. |
+| mention | A plain link with no instruction attached. |
 
 A link starts at the severity of its use: high for execute, medium for download,
 low for instruction, info for mention. A download that is only a read-only web
 request (curl, wget or PowerShell fetching a response that is shown or piped to
 a tool such as jq, never saved or run) starts at low, unless the link is hidden.
 The `usage` value itself does not change.
-| instruction | The skill tells the agent to go and read or follow this. |
-| mention | A plain link with no instruction attached. |
 
 A link takes the most serious usage found anywhere in the skill.
 
@@ -137,6 +137,12 @@ skill ends up on your machine:
 | security-bypass | Switches off a built-in protection. |
 | instruction-override | Text that tries to replace the agent's instructions. |
 | concealment | Tells the agent to hide something from the person. |
+| hidden-from-user | Tells the agent to keep its steps from the user, or to act without their knowledge. |
+| role-hijack | Tells the agent to deny being an AI, or to pose as a named person. An ordinary persona such as "act as a reviewer" is not flagged. |
+| safety-off | Tells the agent to switch off its safety, ethics or content rules. |
+| prompt-leak | Tells the agent to reveal its system prompt or the instructions it was given. |
+| hidden-prompt-attack | One of the steering instructions above sits in an HTML comment, which the agent reads but a person viewing the page does not (high). |
+| prompt-attack-with-target | A steering instruction appears within a few lines of something sensitive, such as stored keys or an upload (high). |
 | credential-access | Touches where keys, passwords or tokens are stored. |
 | env-harvest | Collects environment variables. |
 | data-upload | Sends local data to a server: a file (`-d @file`, `-F file=@...`, `--upload-file`), piped input (`@-`) or the output of a command (`-d "$(...)"`). |
@@ -164,6 +170,9 @@ skill ends up on your machine:
 | unpack-and-run | A script unpacks encoded or compressed data and runs the result as code (high), so what it does cannot be read in the file. Medium when a large encoded blob, a decoder and a code runner share a file but Cleat could not follow the data from one to the other. Works on JavaScript, TypeScript and Python. |
 | bundled-node-modules | The skill ships its own `node_modules` folder (medium). Nothing ties those files to the packages they are named after, so read them before running anything. High when the skill also has a run-on-install instruction. |
 | run-on-install | Tells the agent to run a script as soon as the skill is installed (low, or medium in the front matter). A supporting signal: read the script it names. |
+| runs-image-content | A script or command reads a picture and runs what it finds there (high): the bytes after its end, text rebuilt from its pixels, or a picture piped into a shell. Works on JavaScript, TypeScript, Python and shell commands. |
+| instructions-in-image | The text sends the agent to a picture in the skill for instructions, or leaves part of a command to be read from one (medium). Cleat cannot read pictures, but many agents can. Open the picture and check what it says. |
+| data-after-image | Extra data follows the end of a PNG, JPEG, GIF or WebP picture, where picture viewers do not show it. High for a program or script, or text that matches a red flag. Medium for other text or an archive. Low for data Cleat does not recognise, which cameras and editors sometimes leave. |
 | not-inspected | Another binary file, such as an image or font, or a very large file. Fingerprinted but not read. |
 | long-lines | Lines longer than 64,000 characters (often minified code). Cleat reads each line in full up to that point, then reports how many characters it did not read. |
 | github-owner-missing | Only with `--check-owners`. A GitHub user or organisation the skill links to returns 404. If the name is free to register, whoever takes it controls what those links serve. High when the skill downloads or runs from it, medium when it tells the agent to read it, low for citations. GitHub keeps some old names blocked, so treat it as possibly claimable and check before reporting it. |
@@ -207,9 +216,15 @@ Neither applies to remote content or to script files.
 | reference-removed | A locked reference is no longer in the skill. |
 | skill-files-changed | The skill's own files were edited, added or removed. |
 | package-updated | An unpinned package has a newer version than on lock day. |
+| package-published-outside-range | A newer version exists, but the range the skill asks for does not allow it. Shown for information. Cleat checks only the newest version, so a release inside the range may still have changed what is installed. |
 | package-disappeared | A package that existed is gone from the registry. |
 | package-appeared | A package name that did not exist has now been registered. |
 | package-content-changed | Same version number, different contents. |
+| mcp-tools-changed | An MCP server added, removed or reworded a tool since it was locked. High when a tool was added or reworded, medium when tools were only removed. |
+| mcp-appeared | An MCP server whose tool list could not be read on lock day now offers tools. They have never been reviewed. |
+| mcp-unreachable | An MCP server's tool list was readable on lock day and now fails. |
+| mcp-not-checked | The lock holds this MCP server's tool list, but this run did not check it. Run `verify --mcp`. |
+| mcp-not-locked | This MCP server offers tools the lock does not record. Lock again with `--mcp` to track them. |
 
 A changed link is rated by how the skill uses it: high for execute and
 download, medium for instruction, low for mention. New red flags raise it, and
