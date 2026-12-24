@@ -34,4 +34,4 @@ body:
     id: version
     attributes:
       label: Cleat version and where you ran it
-      description: Run `cleat.mjs --version`. For example, 0.7.0, GitHub Action on Ubuntu.
+      description: Run `cleat.mjs --version`. For example, 0.8.0, GitHub Action on Ubuntu.

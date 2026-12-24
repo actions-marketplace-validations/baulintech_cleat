@@ -82,4 +82,4 @@ byte does not stop the scan.
 
 ## Release
 
-Not released. By the README's rule, new checks raise the middle number.
+Released in 0.8.0: it adds checks, so the middle number goes up.

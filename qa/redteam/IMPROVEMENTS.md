@@ -236,7 +236,7 @@ block.
 - **Result**: the five new cases were missed before and are caught now;
   controls unchanged. Details and false-alarm checks: `qa/hidden-code.md`.
 
-### Next minor release: attacks carried by pictures
+### 0.8.0 (24 December 2026): attacks carried by pictures
 
 - **Running a picture's content** is the new high finding
   `runs-image-content` (rt58, rt59, rt63).

@@ -5,7 +5,7 @@ long sections are cut where marked, and file paths are shortened (`~/cleat`,
 `~/my-project`). Every host ending in `.example` is fake, and the test skill in
 screens 2 and 3 is a deliberate fake that ships with the repository.
 
-These screens are from 0.1.4. Later releases (0.7.0 is current) add a
+These screens are from 0.1.4. Later releases (0.8.0 is current) add a
 Coverage line to each report and more detail on each item, but the commands,
 verdicts and what each screen shows are the same. For current output, see the
 [demo GIF](../demo/cleat-demo.gif), recorded on 0.6.1.
