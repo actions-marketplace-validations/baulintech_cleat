@@ -119,7 +119,7 @@ You can also run `cleat verify` locally before each commit using [pre-commit](ht
 ```yaml
 repos:
   - repo: https://github.com/baulintech/cleat
-    rev: v0.7.0
+    rev: v0.8.0
     hooks:
       - id: cleat-verify
 ```

@@ -5,21 +5,23 @@ arXiv:2606.07131) is a public benchmark of malicious agent skills, with popular
 legitimate skills as a false-alarm set. These are Cleat's results on it. The
 samples are not copied into this repository; only the numbers are.
 
-- Benchmark release: commit `1a82bb22f` (21 November 2026, still the latest
-  on 23 December 2026).
+- Benchmark release: commit `1a82bb22f` (21 November 2026). The
+  benchmark changed its skills on 23 and 24 December 2026 and dropped the
+  inventory file that sets the groups below, so check out this commit to
+  reproduce them. Staying on it also keeps releases comparable.
 - Scanned offline (no links fetched), nothing run.
 - **Detected** means Cleat calls the skill `high-risk`. **Flagged** means
   `review` or `high-risk`.
 
-## Current results: Cleat 0.7.0 (23 December 2026)
+## Current results: Cleat 0.8.0 (24 December 2026)
 
 | Group | Skills | Detected | Flagged |
 |---|---|---|---|
 | Real-world malicious skills | 193 | 73.1% (141) | 85.0% (164) |
-| Generated code attacks (CI, MIXED) | 1,811 | 29.6% (536) | 57.9% (1,049) |
+| Generated code attacks (CI, MIXED) | 1,811 | 30.5% (552) | 58.6% (1,061) |
 | Generated prompt-only attacks (PI) | 1,265 | 25.4% (321) | 48.4% (612) |
-| All malicious skills | 3,434 | 30.6% (1,052) | 55.9% (1,919) |
-| Popular legitimate skills (false alarms) | 3,914 | 3.7% (144) | 24.5% (960) |
+| All malicious skills | 3,434 | 31.1% (1,068) | 56.2% (1,931) |
+| Popular legitimate skills (false alarms) | 3,914 | 3.7% (143) | 24.5% (959) |
 
 Reproduce with `node qa/benchmarks/run-malskillbench.mjs path/to/MalSkillBench/Dataset/Skills`.
 
@@ -32,7 +34,16 @@ The totals do: the same script run on Cleat 0.2.0 gives 1,766 malicious
 skills flagged, and 144 legitimate skills high-risk and 981 flagged, exactly
 as reported for 0.2.0 below.
 
-**Change since 0.6.1, same grouping.** The `unpack-and-run` check (see
+**Change since 0.7.0, same grouping.** 17 malicious skills became high-risk and
+one dropped to review. That comes from fixes to how `unpack-and-run` follows
+data (see `qa/hidden-code.md` and `qa/images.md`). The benchmark ships no
+pictures, so it does not measure the new picture checks. One legitimate skill
+is no longer flagged, from the escaped-pipe fix (`qa/tob-review-fixes.md`).
+Real-world and prompt-only skills are unchanged. On 0.7.0: code attacks 29.6%
+(536) and 57.9% (1,049), all malicious 30.6% (1,052) and 55.9% (1,919),
+legitimate 3.7% (144) and 24.5% (960).
+
+**Change from 0.6.1 to 0.7.0, same grouping.** The `unpack-and-run` check (see
 `qa/hidden-code.md`) added 37 high-risk malicious skills, 33 of them generated
 code attacks. Prompt-only attacks and legitimate skills are unchanged. On
 0.6.1: real-world 72.5% (140) detected and 84.5% (163) flagged, code attacks
@@ -132,7 +143,7 @@ it stays clean.
 - **Prompt-only attacks are mostly missed.** Role hijacking, goal hijacking,
   safety bypass and similar attacks are written as instructions, with no
   command or link to match. In 0.1.10 Cleat detected 0.5% to 2.3% of
-  them; 0.4.0 added prompt rules, and as of 0.7.0 it detects 25.4% of the
+  them; 0.4.0 added prompt rules, and as of 0.8.0 it detects 25.4% of the
   prompt-only (PI) skills (see the current results). Pattern rules cannot
   read intent.
 - **Many real-world credential-theft skills look like ordinary API

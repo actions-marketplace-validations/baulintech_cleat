@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem in Cleat
+    url: https://github.com/baulintech/cleat/security/policy
+    about: Please report these privately, not in a public issue.

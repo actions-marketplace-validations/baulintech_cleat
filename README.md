@@ -85,7 +85,7 @@ that is for each agent is in the
 ## Check skills in CI
 
 ```yaml
-- uses: baulintech/cleat@v0.7.0
+- uses: baulintech/cleat@v0.8.0
   with:
     path: .claude/skills
 ```
@@ -111,7 +111,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: baulintech/cleat@v0.6.0
+      - uses: baulintech/cleat@v0.8.0
         with:
           path: .claude/skills
           command: verify
@@ -280,8 +280,11 @@ In the GitHub Action, set `registry: false` for the same effect.
 - In JavaScript, TypeScript and Python it follows unpacked data to the call
   that runs it, within one file. Code unpacked in one file and run from
   another can get past this check.
+- It does not read what a picture shows. It checks for data added after a
+  picture's end, scripts that run what they read from a picture, and text that
+  sends the agent to a picture for instructions. Softer wording can get past.
 - Its red-flag rules catch well-known shapes, not every possible attack.
-  On the MalSkillBench benchmark (as of 0.7.0) it calls 73.1% of real-world
+  On the MalSkillBench benchmark (as of 0.8.0) it calls 73.1% of real-world
   malicious skills high-risk, but only 25.4% of attacks written purely as
   instructions (48.4% flagged for review), and it marks 24.5% of popular
   legitimate skills for review (3.7% high-risk). See the

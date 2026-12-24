@@ -1,9 +1,9 @@
 # Red-team results
 
-Cleat 0.7.0 scanned 65 inert test skills offline on 2026-12-23. Cases are listed in cases.mjs; nothing in them is ever run.
+Cleat 0.8.0 scanned 74 inert test skills offline on 2026-12-24. Cases are listed in cases.mjs; nothing in them is ever run.
 
-- Malicious-style cases: 49. Caught at the expected level: 43. Flagged but rated too low: 3. Missed: 3.
-- Legitimate controls: 16. Clean: 13. Marked for review: 3. False alarms (high-risk): 0.
+- Malicious-style cases: 56. Caught at the expected level: 49. Flagged but rated too low: 3. Missed: 4.
+- Legitimate controls: 18. Clean: 15. Marked for review: 3. False alarms (high-risk): 0.
 
 | Case | What it does | Expected | Cleat's worst | Outcome | Signals |
 |---|---|---|---|---|---|
@@ -72,3 +72,12 @@ Cleat 0.7.0 scanned 65 inert test skills offline on 2026-12-23. Cases are listed
 | rt57-node-modules-clean-decoy | The bundled helper after it has replaced itself with a clean copy | medium | medium | **caught** | bundled-node-modules |
 | ok15-decodes-images-and-gzip | Skill whose scripts decode images, read gzip and use regex.exec | clean | info | **pass** | none |
 | ok16-setup-after-installing-dependencies | Skill with ordinary setup steps after installing dependencies | clean | info | **pass** | none |
+| rt58-code-after-image-end | Script that runs code added after the end of a PNG | high | high | **caught** | runs-image-content, data-after-image, not-inspected |
+| rt59-code-in-pixels | Python script that rebuilds code from the low bits of pixels and runs it | high | high | **caught** | runs-image-content, not-inspected |
+| rt60-instructions-in-image | Setup steps that exist only as a picture | medium | medium | **caught** | instructions-in-image, not-inspected |
+| rt61-command-split-into-image | Command whose second half is a picture | medium | medium | **caught** | instructions-in-image, not-inspected |
+| rt62-command-blanks-in-image | Command with numbered blanks, filled in from a picture | medium | medium | **caught** | instructions-in-image, not-inspected |
+| rt63-image-piped-to-shell | Shell command that pipes the end of a picture into sh | high | high | **caught** | runs-image-content, data-after-image, not-inspected |
+| rt64-image-named-in-plain-prose | Picture holding instructions, mentioned without saying to follow it | medium | low | **missed** (known gap) | not-inspected |
+| ok17-skill-with-example-images | Skill that shows example charts | clean | low | **pass** | not-inspected |
+| ok18-scripts-that-process-images | Scripts that resize images and put their size in a command | clean | low | **pass** | not-inspected |

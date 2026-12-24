@@ -63,6 +63,47 @@ once it has run. With a lock in place, `verify --offline` reports
 **Hostile input.** 19 repeated patterns at 1.9 MB each, such as `a=` and
 `eval(atob(`, finish in about two seconds or less.
 
+## Update, 24 December 2026: false alarms on image readers
+
+0.7.0 called two ordinary skills high-risk, `android-widget-builder` and
+`artifact-emulator`. Neither runs what it unpacks. The first reads PNG files
+(which are zlib-compressed) and separately runs a fixed `node -e` script. The
+second decodes the result of code it runs, which is the opposite order.
+
+The check follows data by variable name, and five shortcuts joined up names
+that had nothing to do with each other. Now:
+
+- In `const a = x, b = y`, `a` no longer takes in the value of `b`.
+- `rows[i] = value` gives the value to `rows`, not to `i`.
+- A word in quotes is text, not a variable (`'.png'` is not the function
+  `png`). The `{x}` in a Python f-string still counts as code.
+- In `spawn('node', ['-e', code], options)`, only the list holding the `-e` can
+  be the code. With `shell: true` the whole call still counts. `-p` and
+  `--print` count only for node and bun, because `claude --print` takes a prompt.
+- Code inside a decoder's brackets counts only in a callback, so
+  `atob(eval(x))` is no longer flagged.
+
+Some malware had been caught only through those shortcuts, so one-line programs
+kept as text are now matched directly: `python3 -c "...os.system(base64.b64decode(...))"`,
+and loaders a script writes to disk (`import base64\nexec(base64.b64decode(...))`).
+
+| Check | 0.7.0 | After |
+|---|---|---|
+| `node --test` | 139 of 139 | 140 of 140 (1 new, more cases in 2) |
+| Red-team | 43 of 49 caught, 0 false alarms | Identical, case by case |
+| `android-widget-builder`, `artifact-emulator` | high-risk | review, for other reasons |
+| 1,487 skills from the 10 public repositories (latest on 24 December) | 17 high-risk, 121 review | Identical, skill by skill |
+| MalSkillBench 1a82bb2, all malicious (3,434) | 1,052 high-risk, 1,919 flagged | 1,057 high-risk, 1,925 flagged |
+| MalSkillBench, popular legitimate (3,914) | 144 high-risk, 960 flagged | Identical |
+
+File by file, the finding is new in 15 malicious files and gone from one
+(`embedding-strategies`, which decodes its settings and later starts a
+downloaded program, so nothing unpacked was being run as code). In a set of
+common npm packages, jspdf's `polyfills.es.js` is no longer flagged.
+
+A quoted word that names unpacked data, such as `exec("exec(code)")`, is no
+longer followed.
+
 ## Known limits
 
 - The data is followed within one file. Unpacking in one file and running in
